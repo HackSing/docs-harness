@@ -48,12 +48,24 @@ class ReportCheckTest(HarnessTestBase):
         self.assertIn("next_action", payload)
 
     def test_exit_evidence_accepts_common_phrasings(self) -> None:
-        for wording in ("退出码 0", "退出 0", "exit=0"):
+        cases = (
+            "退出码 0",
+            "退出 0",
+            "exit=0",
+            "退出码 `0`",
+            "退出码：`0`",
+            "退出码: `0`",
+            "**退出码**: 0",
+            "**退出码**：`0`",
+            "exit 0",
+            "exit `0`",
+        )
+        for index, wording in enumerate(cases):
             with self.subTest(wording=wording):
                 relative = self.write_report(
                     f"## 改动路径\n`src/a.py`\n## 验证\n`python -m unittest`；{wording}\n"
                     "验证层级：focused_test\n## 未覆盖\n无\n",
-                    f"2026-10-22-{wording.replace(' ', '-').replace('=', '-')}.md",
+                    f"2026-10-22-exit-{index}.md",
                 )
                 payload = self.run_cli(
                     "report", "check", "--target", str(self.project), "--path", relative

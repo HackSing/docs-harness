@@ -108,6 +108,8 @@ class BackgroundVerificationPromptTest(unittest.TestCase):
             ),
             "adr": ("adr amend --input", "adr settle --status deprecated|superseded"),
             "runtime": (
+                "runtime init",
+                "mobile_ui",
                 "docs/runtime-verification/<task>/packet.json",
                 "ui.viewports",
                 "acceptance_ref",

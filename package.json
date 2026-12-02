@@ -52,6 +52,7 @@
     "scripts/report_check.py",
     "scripts/checklist_check.py",
     "scripts/runtime_check.py",
+    "scripts/runtime_init.py",
     "scripts/runtime_packet.py",
     "scripts/symbol_check.py",
     "scripts/acceptance_diagnostics.py",
