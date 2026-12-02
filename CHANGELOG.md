@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.40.0 - 2026-12-02
+
+- **运行态证据包骨架生成（`runtime init`）与完整帮助示例**：新增受管模块 `scripts/runtime_init.py`（`build_packet_skeleton`、`init_runtime_packet`）及 CLI 命令 `harness.py runtime init --target . --task <task> --surface <surface> --risk <simple|complex> [--mock] [--acceptance-ref <path>] [--force]`；所有字段、状态组、数据场景、UI 检查组与枚举严格派生自 `scripts/runtime_packet.py` 单一真源并自动创建同级 `evidence/` 目录，默认拒绝静默覆盖；同步补全 `RUNTIME_PACKET_EXAMPLE`（`runtime --help`），完整展示 UI 四组四键对象、可选 `theme`、`defects`/`no_defect_rationale` 互斥约束与 `iterations[].status` 合法值，并在 `scripts/cli_support.py` 注册 `runtime check`/`runtime init` 参数边界。
+- **新增 `mobile_ui` 运行面与同尺寸分主题视口（`theme`）**：`scripts/runtime_packet.py` 的 `SURFACES`、`UI_SURFACES`、`REQUIRED_STATES`、`REQUIRED_DATA` 新增 `mobile_ui`；`VIEWPORT_OPTIONAL_FIELDS` 新增可选 `theme`（`light|dark`），满足 ≥2 个不同尺寸视口前提下允许按 `(size, theme)` 拆分同尺寸明暗主题（单尺寸拆主题或同尺寸混写无 `theme` 仍拒绝）。
+- **C 级局部 UI 微调轻量校验闭环**：打通规则层与校验器（`scripts/runtime_packet.py` 新增 `SIMPLE_UI_*` 常量与 `is_simple_ui`/`required_states_for`/`required_data_for`/`ui_check_groups_for`；`scripts/runtime_check.py` 同步放宽）——无 `acceptance_ref` 的本地 `.docs-harness/runtime/<task>/packet.json` 允许 UI `risk=simple`（≥1 流程、≥1 视口截图、`visual_checks`+`copy_checks`、`success`+`error` 状态、`realistic`+`empty` 数据、≥1 对抗探测）；带 `acceptance_ref` 或入库 `docs/runtime-verification/` 的 UI 证据包仍强制 `risk=complex` 与完整双视口/视觉审查门禁。
+- **修复 `report check` 退出码正则兼容性**：`scripts/report_check.py` 的 `_EXIT` 放宽冒号/空格与数字间的 Markdown 反引号与加粗修饰，兼容 ``退出码 `0` ``、``退出码：`0` ``、`**退出码**: 0`、`exit 0` 等常见写法。
+- **受管入口、文档与打包守卫同步**：同步 `scripts/agent_prompt.md` 与 `AGENTS.md`（受管块 CRLF 17,778 B ≤ 18,000 B 预算）、`docs/contracts.md`（§4b、§7）、`docs/runtime-verification/README.md`、`docs/CODEMAP.md`、`package.json`、`dsh-plugin/scripts/verify-package.mjs`、`tests/harness_test_base.py`、`tests/test_runtime_init.py`、`tests/test_report_check.py` 与 `tests/test_agent_prompt_verification.py`。
+- **下游升级说明**：`project upgrade --apply` 将新增 `scripts/runtime_init.py`、刷新 `scripts/harness.py` / `runtime_packet.py` / `runtime_check.py` / `report_check.py` / `cli_support.py` 并更新 `AGENTS.md` 受管区块；存量所有运行态证据包零迁移完全兼容。
+
 ## 2.39.1 - 2026-11-28
 
 - **Antigravity 用户级受管全局规则随 `--host antigravity` 自动安装与升级自愈**：新增受管模块 `scripts/host_rules.py`（全平台 `docs-harness-antigravity-subagents.md` 约束委派子智能体仅用内置类型以规避自定义 agent 高倍率计费；仅 Windows 写入 `docs-harness-windows-gui-launch.md` 沉淀隔离桌面终端 GUI/托盘避坑与 `netstat -ano`）；`scripts/host_hooks.py` 在 `--host antigravity` 预览/安装与已配置 Antigravity 环境的 `project upgrade --apply` 中幂等落盘/刷新 `~/.gemini/config/rules/docs-harness-*.md`，0 字节占用项目 `AGENTS.md` 18 KB 预算，不覆盖用户既有其他规则，也不触碰其他宿主。
