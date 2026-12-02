@@ -47,3 +47,15 @@
 - `zbuddy-mobile` 的 `codeup` 远端未同步推送，本次仅更新了 GitHub `origin/main`。
 - 暂停维护的 `dsh-buddy`（2.21.0）、`dsh`（2.21.0）、`dsh-plugin`（2.12.3）按约定未升级。
 - 未运行任何下游项目的业务测试与构建；仅验证 Docs Harness 安装、`assets-check --fast`、`project check` 与远端版本读回。
+
+## 追加记录：本机 5 个有未提交改动工作区的本地提交、合并与 2.40.0 对齐（2026-12-02）
+
+按用户要求将原本未触碰的 5 个本机工作区全部先提交/合并本地改动，并统一对齐至 `2.40.0` 与远端 `origin/main`（`opc-skills` 本机已提前合并 `6218b42`，9 个本机克隆现全部 `ver=2.40.0`、`dirty=0`、`ahead=0/behind=0`）：
+
+| 本机工作区 | 操作路径 | 最终 HEAD | `project check` |
+|---|---|---|---|
+| `zbuddy-mobile` | `merge --ff-only origin/main` → 提交 106 项本地改动 → 推送 `origin/main` | `be3d5b96` | `passed`/`in_head`（`red=0, yellow=1`） |
+| `antiwave` | `merge --ff-only origin/main` → 提交 113 项本地改动 → 推送 `origin/main` | `99ae918` | `passed`/`in_head`（`red=0, yellow=0`） |
+| `zbuddy-desktop` | `merge --ff-only origin/main` → 提交 4 项本地改动 → 双推 GitHub 与 `codeup`（哈希一致） | `79f69e8c` | `passed`/`in_head`（`red=0, yellow=0`） |
+| `ai_study` | 提交 23 项本地改动（`79dd50a`）→ `fetch --unshallow` 恢复共同祖先 `76f44e74` → 合并 `origin/main` + `project upgrade --apply --host skip` → 推送 `origin/main` | `24c98f3` | `passed`/`in_head`（`red=0, yellow=0`） |
+| `content-system` | 提交 461 项本地改动（`867617b`）→ `fetch --unshallow` 恢复共同祖先 `df8c4fa9` → 无损合并根 `AGENTS.md` 与 `Content/viral-library/AGENTS.md`（保留本地新版并保留远端 `d2c03d3` 母稿体例条目）+ `project upgrade --apply --host skip` → 推送 `origin/main` | `d2884ca` | `passed`/`in_head`（`red=0, yellow=1`） |
