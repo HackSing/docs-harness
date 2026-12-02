@@ -19,6 +19,25 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 | memware-cloud | `HackSing/memware-cloud` | 2026-11-22 以 2.36.0 接入 main（`d79efbb`）。Next.js + Cloudflare 项目，CI 不跑 harness 检查，只靠本机 pre-commit。接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 | antiwave | `HackSing/antiwave` | 2026-11-22 以 2.36.0 接入 main（`40d3358`），在临时 worktree 中完成。本机克隆目录名曾为 `aiwavetop`（当前本机已有 `d:\Project\antiwave`），接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 
+### 2026-12-02 批量升级（2.40.0）
+
+| 项目 | 升级前 | 新提交 | 结果 |
+|---|---|---|---|
+| dispatch | 2.39.1 | `ea77963a` | 本机干净 `main` 原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+| suiyi | 2.39.1 | `34b1f725` | 本机干净 `main` 原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 1 WARN） |
+| memware-cloud | 2.39.1 | `b008dde4` | 本机干净 `main` 原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| antiwave | 2.39.1 | `ba3b3407` | 临时 worktree，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 1 WARN） |
+| zbuddy-desktop | 2.39.1 | `0bbf1c93` | 临时 worktree，GitHub 与 `codeup` 均已推送且哈希一致，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 7 WARN） |
+| ai_study | 2.39.1 | `4ee0e41a` | 临时 worktree，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| content-system | 2.39.1 | `dc5239b5` | 临时 worktree，pushed（`main`），`project check` passed/in_head（`red=0, yellow=1` 既有 TODO 格式；`assets-check --fast` 0 WARN） |
+| opc-skills | 2.39.1 | `0de52197` | 临时 worktree（`core.longpaths=true`），pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+| zbuddy-mobile | 2.39.1 | `9651be63` | 临时稀疏浅克隆（排除 `docs/external/`），pushed（仅 GitHub `main`），`project check` passed/in_head（`red=0, yellow=1` 既有 TODO 格式；`assets-check --fast` 6 WARN） |
+| onceright | 2.39.1 | `030687fe` | 临时浅克隆，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 1 WARN） |
+| awesome-llm-made-videos | 2.39.1 | `6f69778b` | 临时浅克隆，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| avatanel | 2.39.1 | `6bbb5930` | 临时浅克隆，push `master`，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+
+十二个维护中项目的远端配置版本均读回 2.40.0（`zbuddy-desktop` GitHub 与 `codeup` 哈希均为 `0bbf1c93`）。有未提交改动的本机工作区（`antiwave`、`zbuddy-desktop`、`ai_study`、`content-system`、`opc-skills`、`zbuddy-mobile`）均未触碰。
+
 ### 2026-11-28 批量升级（2.39.1）
 
 | 项目 | 升级前 | 新提交 | 结果 |
