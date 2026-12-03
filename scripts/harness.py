@@ -25,7 +25,14 @@ if str(SCRIPT_MODULE_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_MODULE_DIR))
 
 from managed_assets import AssetError, AssetSpec, apply_structure, asset_pair, load_asset, structure_changes
-from asset_checks import preview_warnings, run_assets_check, summarize_warnings
+from asset_checks import (
+    AGENTS_FILE_MAX_BYTES,
+    AGENTS_RUNBOOK_RELATIVE,
+    inspect_agents_file_budget,
+    preview_warnings,
+    run_assets_check,
+    summarize_warnings,
+)
 from report_check import add_report_parser, check_report
 from checklist_check import add_checklist_parser, run_checklist_check
 from runtime_check import RUNTIME_VERIFICATION_RELATIVE, check_packet
@@ -131,7 +138,7 @@ from plan_selection import (
     validate_selection,
 )
 
-VERSION = "2.41.0"
+VERSION = "2.42.0"
 CONFIG_SCHEMA = "docs-harness/project-config/v13"
 KNOWN_LEGACY_CONFIG_SCHEMAS = {
     f"docs-harness/project-config/v{version}" for version in range(1, 13)
@@ -229,6 +236,15 @@ CLAUDE_END = "<!-- docs-harness:claude-bridge:end -->"
 # AGENTS.md（含块外的项目规则），规约只有一份真源。旧版在这里复制受管正文，块外的项目规则 Claude 看不到，
 # 自己再导入 AGENTS.md 的项目则加载两遍。
 CLAUDE_IMPORT = "@AGENTS.md"
+AGENTS_STARTER_HEADING = (
+    "# AGENTS.md\n\n"
+    "<!-- 项目自定义红线（建议 ≤4 KB，放本文件开头；长操作细则外置到 docs/agent-runbook.md 并在 docs/INDEX.md 登记）\n"
+    "## 项目红线与常用命令\n"
+    "- 目录与常用命令：构建 / 单测 / 本地联调入口\n"
+    "- 项目致命红线：安全、隐私、架构分层或硬件/发布禁区\n"
+    "- 详细操作细则：见 docs/agent-runbook.md（按需查阅）\n"
+    "-->\n"
+)
 MANAGED_VERSION_BEGIN = "<!-- docs-harness:managed-version:start -->"
 MANAGED_VERSION_END = "<!-- docs-harness:managed-version:end -->"
 PLAN_INDEX_BEGIN = "<!-- docs-harness:plans-index:start -->"
@@ -3160,7 +3176,7 @@ def apply_project_install(
             MANAGED_BEGIN,
             MANAGED_END,
             managed_agent_block(target),
-            "# AGENTS.md\n",
+            AGENTS_STARTER_HEADING,
         ),
         (
             "CLAUDE.md",
@@ -3234,6 +3250,31 @@ def apply_local_only_dirs(target: Path) -> list[str]:
         gitignore.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_text(gitignore, LOCAL_ONLY_GITIGNORE_CONTENT)
     return [change["path"] for change in changes]
+
+def _agents_budget_finding(target: Path) -> dict[str, str] | None:
+    budget = inspect_agents_file_budget(target)
+    if budget is None or budget["status"] == "ok":
+        return None
+    breakdown = f"受管块 {budget['managed_bytes']} 字节 + 项目自定义 {budget['custom_bytes']} 字节"
+    if budget["status"] == "exceeded":
+        return {
+            "severity": "yellow",
+            "code": "agents_budget_exceeded",
+            "message": (
+                f"AGENTS.md 大小 {budget['total_bytes']} 字节超过 {AGENTS_FILE_MAX_BYTES} 字节截断上限"
+                f"（{breakdown}），请将项目自定义压至 ≤4 KB 并将长细则外置到 {AGENTS_RUNBOOK_RELATIVE}"
+            ),
+        }
+    return {
+        "severity": "yellow",
+        "code": "agents_budget_near_limit",
+        "message": (
+            f"AGENTS.md 大小 {budget['total_bytes']} 字节逼近 {AGENTS_FILE_MAX_BYTES} 字节上限"
+            f"（{breakdown}，仅余 {budget['headroom_bytes']} 字节），"
+            f"新增规则前建议将长细则外置到 {AGENTS_RUNBOOK_RELATIVE}"
+        ),
+    }
+
 
 def project_findings(target: Path) -> list[dict[str, str]]:
     findings: list[dict[str, str]] = []
@@ -3358,6 +3399,9 @@ def project_findings(target: Path) -> list[dict[str, str]]:
                         "message": f"{relative} 缺少受管区块",
                     }
                 )
+    budget_finding = _agents_budget_finding(target)
+    if budget_finding is not None:
+        findings.append(budget_finding)
     live_templates = template_fingerprints(target / PLAN_TEMPLATES_RELATIVE)
     if live_templates != config.get("installed_plan_template_fingerprints"):
         findings.append(

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.42.0 - 2026-12-03
+
+- **`AGENTS.md` 22 KB/24 KB 分账预算提醒接入 `project check` / `project upgrade` 与 `assets-check`**：`scripts/asset_checks.py` 新增 `inspect_agents_file_budget`、`AGENTS_FILE_WARN_BYTES = 22_000` 与 `AGENTS_RUNBOOK_RELATIVE = "docs/agent-runbook.md"`，精确拆分「受管块字节 + 项目自定义字节」；`check_agents_file_budget` 在超 24,000 B 时附带分账与外置 `docs/agent-runbook.md` 指引（保持 `≤ 24,000 B` 在 `assets-check --strict` 零误报）；`scripts/harness.py` 的 `project check` / `project upgrade` 同步接入 `_agents_budget_finding`，超过 22,000 B 即出 `agents_budget_near_limit` 黄灯预警、超过 24,000 B 出 `agents_budget_exceeded` 黄灯告警。
+- **新项目 `AGENTS.md`「上专下通」标准初始化骨架**：`scripts/harness.py` 新增 `AGENTS_STARTER_HEADING`，`project init --apply` 新建 `AGENTS.md` 时在受管区块上方预置「项目自定义红线（建议 ≤4 KB）+ 长操作细则外置到 `docs/agent-runbook.md`」引导注释，老项目升级绝不覆盖既有项目自定义内容；同步更新 `docs/contracts.md`、`docs/CODEMAP.md`、`README.md` 与 `tests/test_assets_check.py`。
+- **下游升级说明**：`project upgrade --apply` 将刷新 `scripts/harness.py`、`scripts/asset_checks.py` 与 `AGENTS.md` 受管版本号，并立即在 `findings` 中给出 `AGENTS.md` 22 KB/24 KB 分账健康提示；存量项目零迁移完全兼容。
+
 ## 2.41.0 - 2026-12-03
 
 - **统一结构化「输出规范」与跨平台交互原型展示分流（全宿主受管入口）**：将原先分散在 `scripts/agent_prompt.md` 各处的输出约束去重收拢为统一的 `## 输出规范` 章节，按「1. 表达口径（通俗产品/用户语言、保留少量关键文件名、默认隐藏底层技术细节、标明证据等级）→ 2. 呈现形式阶梯 → 3. 图表与交互原型（出图按 `show_widget`/Mermaid 视图分流；交互原型按宿主能力分流——有原生全幅/侧栏预览面板优先全幅呈现并禁挤入窄聊天流、无面板则给路径直开，均同步留档 `.docs-harness/views/<任务>-prototype.html`）→ 4. 收尾结构（有改动四块摘要与证据分流、纯问答不套四块）」四层清晰编排；同步在 `plan-templates/profiles/frontend-ui.json`、`docs/contracts.md`、`SKILL.md` 补齐三段式评审结构与跨平台展示细则，并更新 `docs/output-format-ladder.md` 逐字快照与 `tests/test_agent_prompt_format.py` 守卫（受管块 CRLF ≤ 18,000 B 预算）。

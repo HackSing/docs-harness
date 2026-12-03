@@ -10,7 +10,7 @@
 ## 受管模块（随 project init/upgrade 安装）
 
 - `scripts/managed_assets.py` — 职责：受管资产通用层——AssetSpec 定义、指纹密封、原子写入、受管索引区块渲染；公开接口：`AssetSpec`、`AssetError`、`load_asset`、`seal_asset`、`atomic_write_text`、`atomic_write_json`
-- `scripts/asset_checks.py` — 职责：assets-check 统一编排——六 checker 聚合、跨资产关系（含提交态 `docs/runtime-verification/*/packet.json` 证据包校验）与 AGENTS.md 24 KB 预算校验、FAIL/WARN 汇总；公开接口：`run_assets_check`、`check_cross_asset_relations`、`check_agents_file_budget`、`plan_amend_recently`、`ASSET_STALE_DAYS`、`AGENTS_FILE_MAX_BYTES`、`MANAGED_PROMPT_MAX_BYTES`
+- `scripts/asset_checks.py` — 职责：assets-check 统一编排——六 checker 聚合、跨资产关系（含提交态 `docs/runtime-verification/*/packet.json` 证据包校验）与 AGENTS.md 22 KB/24 KB 分账预算校验、FAIL/WARN 汇总；公开接口：`run_assets_check`、`check_cross_asset_relations`、`inspect_agents_file_budget`、`check_agents_file_budget`、`plan_amend_recently`、`ASSET_STALE_DAYS`、`AGENTS_FILE_WARN_BYTES`、`AGENTS_FILE_MAX_BYTES`、`MANAGED_PROMPT_MAX_BYTES`、`AGENTS_RUNBOOK_RELATIVE`
 - `scripts/plan_governance.py` — 职责：Plan v3 治理合同——冻结指纹、Full 公共结构化 `verification_scope` 与 bugfix 校验合同、结算校验、受控 amend 与遗留模板指纹；公开接口：`validate_plan`、`apply_plan_amend`、`collect_bugfix_plan_errors`（收集全部合同错误，validate_bugfix_plan_contract 抛首个）、`VERIFICATION_SCOPE_LAYERS`、`legacy_plan_template_fingerprints`、`PLAN_SCHEMA_V3`、`PLAN_GOVERNANCE_INPUT_SCHEMA`
 - `scripts/plan_amend.py` — 职责：`plan amend` 命令实现（活方案 content 替换、审计 log、Markdown/索引同步）；公开接口：`run_plan_amend`、`collect_plan_content_errors`
 - `scripts/knowledge_assets.py` — 职责：Knowledge 资产生命周期——输入校验、创建/更新/结项与检查；公开接口：`KNOWLEDGE_SPEC`、`KNOWLEDGE_INPUT_SCHEMA`、`KNOWLEDGE_SETTLE_STATUSES`、`query`（按 token 覆盖度排序、source_ok、omitted）、`follow_archived_refs`（资产移入 archive/ 后改写 Knowledge source_refs，四类归档 settle 共用）

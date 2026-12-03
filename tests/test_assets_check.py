@@ -312,13 +312,47 @@ class AssetsCheckTest(HarnessTestBase):
 
     def test_assets_check_agents_budget_exact_boundary_and_missing(self) -> None:
         self.assertEqual(asset_checks.check_agents_file_budget(self.project), [])
+        self.assertIsNone(asset_checks.inspect_agents_file_budget(self.project))
         agents_path = self.project / "AGENTS.md"
+        agents_path.write_bytes(b"a" * asset_checks.AGENTS_FILE_WARN_BYTES)
+        self.assertEqual(asset_checks.inspect_agents_file_budget(self.project)["status"], "ok")
+        agents_path.write_bytes(b"a" * (asset_checks.AGENTS_FILE_WARN_BYTES + 1))
+        self.assertEqual(asset_checks.inspect_agents_file_budget(self.project)["status"], "near_limit")
         agents_path.write_bytes(b"a" * asset_checks.AGENTS_FILE_MAX_BYTES)
         self.assertEqual(asset_checks.check_agents_file_budget(self.project), [])
         agents_path.write_bytes(b"a" * (asset_checks.AGENTS_FILE_MAX_BYTES + 1))
         warnings = asset_checks.check_agents_file_budget(self.project)
         self.assertEqual(len(warnings), 1)
         self.assertIn("24001 字节超过 24000 字节上限", warnings[0])
+        self.assertIn("docs/agent-runbook.md", warnings[0])
+
+    def test_project_init_starter_and_check_budget_findings(self) -> None:
+        self.run_cli("project", "init", "--target", str(self.project), "--apply")
+        agents_path = self.project / "AGENTS.md"
+        base = agents_path.read_text(encoding="utf-8")
+        self.assertIn("docs/agent-runbook.md", base)
+        self.assertLess(base.index("项目自定义红线"), base.index("<!-- docs-harness:managed-entry:start -->"))
+
+        # 逼近 24 KB（> 22 KB 且 <= 24 KB）：project check 给 near_limit 黄灯，assets-check --strict 仍通过
+        pad_near = asset_checks.AGENTS_FILE_WARN_BYTES - agents_path.stat().st_size + 200
+        agents_path.write_text("# 项目红线\n" + ("a" * pad_near) + "\n" + base, encoding="utf-8", newline="\n")
+        check_near = self.run_cli("project", "check", "--target", str(self.project))
+        near_codes = {item["code"]: item["message"] for item in check_near["findings"]}
+        self.assertIn("agents_budget_near_limit", near_codes)
+        self.assertIn("受管块", near_codes["agents_budget_near_limit"])
+        self.assertIn("docs/agent-runbook.md", near_codes["agents_budget_near_limit"])
+        self.assertEqual(
+            self.run_cli("assets-check", "--target", str(self.project), "--fast", "--strict")["status"],
+            "passed",
+        )
+
+        # 超过 24 KB：project check 给 exceeded 黄灯并带分账与外置指引
+        agents_path.write_text(base + "\n" + ("中" * 2500) + "\n", encoding="utf-8", newline="\n")
+        check_over = self.run_cli("project", "check", "--target", str(self.project))
+        over_codes = {item["code"]: item["message"] for item in check_over["findings"]}
+        self.assertIn("agents_budget_exceeded", over_codes)
+        self.assertIn("项目自定义", over_codes["agents_budget_exceeded"])
+        self.assertIn("docs/agent-runbook.md", over_codes["agents_budget_exceeded"])
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
 {
   "schema_version": "docs-harness/project-config/v13",
-  "version": "2.41.0",
-  "installed_script_fingerprint": "sha256:d94ace4f71b31b0e07f14c0b0e252e1453a237ce565bf147a8e9f1c2fadc48a0",
+  "version": "2.42.0",
+  "installed_script_fingerprint": "sha256:8f32ad1a437d9dad961c8653edac8683bed892c4e2c50a3e83960f0af09cf97d",
   "installed_module_fingerprints": {
     "managed_assets.py": "sha256:4c2962a8ee633b436e70b489cd4c883179da1b085a7080395a16dbb7b386d492",
-    "asset_checks.py": "sha256:1642adfd19a23a4c5053e713765a58de2315f5ed0ef4bc2e993347df07d809d6",
+    "asset_checks.py": "sha256:382418d9ac7fb80cf70adb5f20a6a2261372657d3719f6f4348c4c6892f58c1b",
     "plan_governance.py": "sha256:ab6f8a8a50bef31f8dea03a0a395da06fe4ee9fae6ffd2a274888d8af64f9ae0",
     "knowledge_assets.py": "sha256:9ac7471bbfa4fe451129ec2c8581a354fb4328fa231b00ab567039d24bd0622d",
     "acceptance_assets.py": "sha256:2bfc8d6edbd670fdc754e658de86c10ac021ef2d5dab586ded9790c8ce80cff3",
@@ -36,14 +36,14 @@
     "agent_prompt.md": "sha256:d3f4d4df6caa742e1e0a7e8aedec9aa8ab4495e0884568247d84e3d38249188c"
   },
   "installed_plan_template_fingerprints": {
-    "levels/brief.json": "sha256:193c81c35cee925afd50c40a6907b1ef31039a7288207dc84cba4668667570b9",
-    "levels/full.json": "sha256:f51a57d74842ff2a9122814538abab586cd3ac262bf54fea32f4b33dcb3a61c3",
-    "profiles/general.json": "sha256:63b4f66896dd546cab9c7045007f9114f3a0326b9d81c139ad81537e16c76e06",
-    "profiles/frontend-ui.json": "sha256:5a9d14bf9a2c31724c450c951ac1d6055980f5dae6a6d3302c4476f6c793c8ee",
-    "profiles/backend-service.json": "sha256:63c5ae19df7727df94e1dec10d8dc12d9652e5e7fb05ace4b68bef0c66ea4723",
-    "profiles/bugfix.json": "sha256:67629d6d180dcfa0aade9475acca0bef4a4a5782abd1938d70b7d060e8da0670",
-    "profiles/architecture.json": "sha256:fcca8ae11a0df06e247ff4d89b145119a993dba2d9a85387ab010c54952019be",
-    "profiles/migration-release.json": "sha256:81dec18902df02d3ea5c71372765fac1eb3980bf8c8661e979b6f0bc22a6c40e"
+    "levels/brief.json": "sha256:0768a3d97807a4ad78fd8782defb87661ae9ec20f64f036d3048877f5664050a",
+    "levels/full.json": "sha256:7a6a2de384711dddaf4a186d99a18eb8bbe6a5bad9e12bf12f1112f16ff2bdda",
+    "profiles/general.json": "sha256:3d3e609151967c1ed4085a13344d477d5d41b4a5c4ee623d4e58155f6dfc90d9",
+    "profiles/frontend-ui.json": "sha256:9faf342e955037cb16302371e3b400ddb746b64c64edda6d03608109702f6667",
+    "profiles/backend-service.json": "sha256:9db27d6e943cfffbd161992deadde0d6160195bdbc93b2db621cdc398f660496",
+    "profiles/bugfix.json": "sha256:0fad15e6e14822065b4bcc8e015451f76aa83c501b6b784eaef23ad5ad9bee36",
+    "profiles/architecture.json": "sha256:09efe9513f09ee737b029376ec9efc658f784d4392ad6e525110f8be3c9d2e16",
+    "profiles/migration-release.json": "sha256:d24cc788804c28ccc9d6cb2ec5f7a0a2604d5739420b8219142d78b70db11672"
   },
   "installed_githook_fingerprints": {
     "pre-commit": "sha256:e9b730e659176c0dabbccca9773910d3261fee972afbb51f2e379642b238048c",
