@@ -2,11 +2,11 @@
   "schema_version": "docs-harness/plan-template/v3",
   "kind": "profile",
   "id": "frontend_ui",
-  "version": "2.40.0",
+  "version": "2.41.0",
   "fields": [
     {"id": "user_scenario", "label": "用户与场景", "required": true},
     {"id": "user_flow", "label": "入口与用户流程", "required": true},
-    {"id": "interactive_prototype", "label": "可点击交互原型（确认门）", "required": true, "guidance": "新增页面、核心弹窗、大改布局/交互流或视觉改版时，必须先输出可点击单文件 HTML 原型到 .docs-harness/views/<task>-prototype.html（内置正常/空/加载/错误状态切换与桌面/移动视口预览），默认停下等用户审查观感与交互体验并确认后再推进后续方案与正式编码；正式代码须复用既有设计系统与 token，禁止复制原型散落内联样式。仅局部文案、微小样式修正或纯逻辑修复时写明豁免理由。"},
+    {"id": "interactive_prototype", "label": "可点击交互原型（确认门）", "required": true, "guidance": "新增页面、核心弹窗、大改布局/交互流或视觉改版时，必须先输出可点击单文件 HTML 原型并同步留档到 .docs-harness/views/<task>-prototype.html（内置正常/空/加载/错误多状态切换与桌面/移动双视口预览，复杂产研评审按需采用顶部状态切换 + 主交互舞台 + 右侧状态/契约透视的三段式结构）。展示按宿主能力分流：有原生全幅/侧栏预览面板（如 Artifact、IDE 侧栏 HTML 预览）优先走全幅面板呈现（可配评审说明文档），禁止挤进窄聊天流裁切高度且无需另起本地服务；无全幅面板则落盘并给出路径与状态摘要供浏览器直开，不私自起常驻服务占端口。默认停下等用户审查观感与交互体验并确认后再推进后续方案与正式编码；正式代码须复用既有设计系统与 token，禁止复制原型散落内联样式。仅局部文案、微小样式修正或纯逻辑修复时写明豁免理由。"},
     {"id": "state_matrix", "label": "完整状态矩阵", "required": true, "guidance": "逐项列出成功、空、加载、错误、禁用/权限/离线等状态；每项写触发条件、预期和证据，不适用的状态写原因。"},
     {"id": "components_interactions", "label": "组件与交互", "required": true, "guidance": "交互方案以 Dribbble、Behance 等顶尖设计平台的一流作品为质量基线：层级清晰、反馈即时、动效有目的；不接受「能用就行」的默认样式堆砌。"},
     {"id": "visual_responsive", "label": "视觉与响应式", "required": true, "guidance": "视觉质量对齐 Dribbble 等顶尖设计平台水准：明确的视觉层级、一致的间距与排版体系、克制的配色；至少覆盖两个视口，记录视觉层级、间距、对比度与响应式断点；截图放入运行态证据包。"},

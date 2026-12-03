@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.41.0 - 2026-12-03
+
+- **统一结构化「输出规范」与跨平台交互原型展示分流（全宿主受管入口）**：将原先分散在 `scripts/agent_prompt.md` 各处的输出约束去重收拢为统一的 `## 输出规范` 章节，按「1. 表达口径（通俗产品/用户语言、保留少量关键文件名、默认隐藏底层技术细节、标明证据等级）→ 2. 呈现形式阶梯 → 3. 图表与交互原型（出图按 `show_widget`/Mermaid 视图分流；交互原型按宿主能力分流——有原生全幅/侧栏预览面板优先全幅呈现并禁挤入窄聊天流、无面板则给路径直开，均同步留档 `.docs-harness/views/<任务>-prototype.html`）→ 4. 收尾结构（有改动四块摘要与证据分流、纯问答不套四块）」四层清晰编排；同步在 `plan-templates/profiles/frontend-ui.json`、`docs/contracts.md`、`SKILL.md` 补齐三段式评审结构与跨平台展示细则，并更新 `docs/output-format-ladder.md` 逐字快照与 `tests/test_agent_prompt_format.py` 守卫（受管块 CRLF ≤ 18,000 B 预算）。
+- **Antigravity 全平台统一输出全局规则自动同步**：`scripts/host_rules.py` 新增全平台统一受管输出规则 `docs-harness-output-rules.md`（无 Harness 会话兜底统一输出规范，并将通用交互原型的全幅面板条款映射为 Antigravity 右侧 Artifact 全幅面板具体落盘方式；随 `--host antigravity` 及已配置 Antigravity 环境的 `project upgrade --apply` 自动落盘/刷新至 `~/.gemini/config/rules/`，并按受管标记自动清理已替代的旧 `docs-harness-plain-language.md`），0 字节占用项目 `AGENTS.md` 预算、彻底规避超 24 KB 截断；同步更新 `docs/contracts.md`、`docs/CODEMAP.md`、`SKILL.md` 与 `tests/test_host_hooks.py`。
+- **下游升级说明**：在任意电脑拉取 `docs-harness` 2.41.0 后对项目运行 `project upgrade --apply`，即可自动刷新项目 `AGENTS.md` 受管区块、`scripts/host_rules.py` 与本机 Antigravity 全局规则 `~/.gemini/config/rules/docs-harness-output-rules.md`。
+
 ## 2.40.0 - 2026-12-02
 
 - **运行态证据包骨架生成（`runtime init`）与完整帮助示例**：新增受管模块 `scripts/runtime_init.py`（`build_packet_skeleton`、`init_runtime_packet`）及 CLI 命令 `harness.py runtime init --target . --task <task> --surface <surface> --risk <simple|complex> [--mock] [--acceptance-ref <path>] [--force]`；所有字段、状态组、数据场景、UI 检查组与枚举严格派生自 `scripts/runtime_packet.py` 单一真源并自动创建同级 `evidence/` 目录，默认拒绝静默覆盖；同步补全 `RUNTIME_PACKET_EXAMPLE`（`runtime --help`），完整展示 UI 四组四键对象、可选 `theme`、`defects`/`no_defect_rationale` 互斥约束与 `iterations[].status` 合法值，并在 `scripts/cli_support.py` 注册 `runtime check`/`runtime init` 参数边界。

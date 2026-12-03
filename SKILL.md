@@ -2,7 +2,7 @@
 name: docs-harness
 description: "默认不介入普通任务；仅按需提供项目知识、方案模板和真实验收记录。"
 metadata:
-  version: 2.40.0
+  version: 2.41.0
   status: active
 ---
 
@@ -128,7 +128,7 @@ python3 scripts/harness.py runtime check --target . --packet <path> --json
 
 大任务/发版级实机全量闭环：先通过 `acceptance create` 声明顶层 `live_e2e` 块（真实依赖、测试环境、隔离与清理、重部署方式、单缺陷熔断上限 `max_fix_rounds` 默认 3、执行前确认门 `confirm_before_run` 默认 `true`）及每条实机标准的 `pass_criteria`/`fail_criteria`，冻结并渲染清单后默认停下等用户确认再进真实测试环境；运行态证据包带 `acceptance_ref`、`flows[].criterion_id`、`iterations[].deploy_ref` 与终轮 `rechecked_criteria`，由 `runtime check` 硬拒 `mock=true`、漏测任一实机标准、修复后未重部署或终版未回归，并由 `acceptance record/check` 与 `assets-check` 联动放行。
 
-前端交互原型与产品视觉总监审查：新增页面、核心弹窗、大改布局/交互流或视觉改版时，先在 `.docs-harness/views/<task>-prototype.html` 输出可点击单文件 HTML 原型（含正常/空/加载/错误状态切换与双视口预览，正式编码禁复制内联样式），等用户确认后再推进方案（`frontend_ui` 模板 `interactive_prototype` 必填；局部文案/小样式修正豁免）；UI 视觉审查委派只读子智能体以「产品视觉总监」身份实读 `evidence/` 下至少两个不同视口截图，按六维分级裁决（最多 2–3 轮）并记入 `ui.visual_review`（关联 `acceptance_ref` 的 UI 包必填且终态须 `approved`，不支持读图/子智能体的宿主须诚实声明 `fallback_self` 与 `fallback_reason`）。
+前端交互原型与产品视觉总监审查：新增页面、核心弹窗、大改布局/交互流或视觉改版时，先输出可点击单文件 HTML 原型（内置正常/空/加载/错误多状态切换与双视口预览，复杂评审按需用三段式结构，正式编码禁复制内联样式），按宿主能力分流展示（有原生全幅/侧栏预览面板优先全幅呈现并禁挤入窄聊天流，无面板则给路径与状态摘要供浏览器直开，均同步留档 `.docs-harness/views/<task>-prototype.html`），等用户确认后再推进方案（`frontend_ui` 模板 `interactive_prototype` 必填；局部文案/小样式修正豁免）；UI 视觉审查委派只读子智能体以「产品视觉总监」身份实读 `evidence/` 下至少两个不同视口截图，按六维分级裁决（最多 2–3 轮）并记入 `ui.visual_review`（关联 `acceptance_ref` 的 UI 包必填且终态须 `approved`，不支持读图/子智能体的宿主须诚实声明 `fallback_self` 与 `fallback_reason`）。
 
 验证默认后台执行：单测、构建和静态检查放后台进程，UI 用隐藏窗口或离屏渲染，模拟器用 headless；不得弹窗、抢焦点或自动打开文件夹。只有真实硬件、系统权限、原生弹窗等无法后台的层才上前台，并须提前说明、收尾记录；分层做法与前台例外协议见 `docs/contracts.md` 第 4c 节。
 
@@ -166,6 +166,6 @@ python3 scripts/harness.py usage report --target . --days 30 --json
 python3 scripts/harness.py self-test --target .
 ```
 
-fresh init 写入受管入口、控制器、资产模块、方案模板、git 钩子和 `project-config/v13`，并初始化 Plan/Knowledge/Acceptance/ADR 四类空目录、archive 与独立索引区块，缺失时生成项目级 CHANGELOG.md、TODO.md、README.md 骨架（已存在绝不覆盖）；不安装旧规则，不生成项目事实或验收结论，不自动启动后台治理 Job，不提交、不推送、不发布。upgrade 是单向迁移：先预览，再补齐四类体系并清理所有权明确的旧规则、知识地图、受管版本区块和旧 Runtime，同时保留四类用户资产、项目正文、质量账本以及已修改或归属不明文件。`project init/upgrade --apply` 会自动探测当前用户级宿主是否已安装防治标 Stop Hook（`~/.docs-harness/hooks/plan_root_cause_hook.py`），对 `antigravity` 宿主同时幂等写入 `~/.gemini/config/rules/docs-harness-*.md`（全平台配额规则 + 仅 Windows 桌面避坑规则）；未安装时，交互终端直接请用户选择当前环境并配置，非交互 `--json` 返回 `host_hook.status=needs_host_selection`，调用方 Agent 应请用户选择环境后再以 `--host <环境|skip>` 完成配置。
+fresh init 写入受管入口、控制器、资产模块、方案模板、git 钩子和 `project-config/v13`，并初始化 Plan/Knowledge/Acceptance/ADR 四类空目录、archive 与独立索引区块，缺失时生成项目级 CHANGELOG.md、TODO.md、README.md 骨架（已存在绝不覆盖）；不安装旧规则，不生成项目事实或验收结论，不自动启动后台治理 Job，不提交、不推送、不发布。upgrade 是单向迁移：先预览，再补齐四类体系并清理所有权明确的旧规则、知识地图、受管版本区块和旧 Runtime，同时保留四类用户资产、项目正文、质量账本以及已修改或归属不明文件。`project init/upgrade --apply` 会自动探测当前用户级宿主是否已安装防治标 Stop Hook（`~/.docs-harness/hooks/plan_root_cause_hook.py`），对 `antigravity` 宿主同时幂等写入 `~/.gemini/config/rules/docs-harness-*.md`（全平台配额规则与统一输出规范 + 仅 Windows 桌面避坑规则）；未安装时，交互终端直接请用户选择当前环境并配置，非交互 `--json` 返回 `host_hook.status=needs_host_selection`，调用方 Agent 应请用户选择环境后再以 `--host <环境|skip>` 完成配置。
 
 安装态可用 `project check` 核对版本、指纹、方案结构与 Git 交付状态，`project diff` 只读列出与来源包的漂移；两者不做任何写入。`project uninstall` 先预览再删除所有权明确的受管程序，项目方案、质量账本和用户正文一律保留。`plan check` 是 Plan 域文档可发现性检查；收尾统一使用 `assets-check`，pre-commit 使用 `--fast`，CI 使用 `--strict`；`assets-check` 默认只显示 WARN 摘要与 5 条预览，`--verbose` 查看全部。`report check` 校验收尾报告五项字段；`checklist check` 按双模式校验 `.docs-harness/tasks/` 进度清单；`usage report` 聚合真实失败率、WARN 率与报告完整率。缺失资产结构返回失败并提示先运行 init/upgrade。`self-test` 运行内置自检。init、upgrade、uninstall、check、diff 必须使用来源包或安装态中版本不低于目标的控制器；upgrade 不能从模板已缺失或滞后的项目内副本取得来源；从项目内安装副本运行 init/upgrade 时必须用 `--source` 显式指定同版本完整源包，跨版本升级必须直接运行源包内的控制器。

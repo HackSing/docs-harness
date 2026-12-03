@@ -181,32 +181,36 @@ class HostHooksConfigTest(unittest.TestCase):
         rules_dir.mkdir(parents=True)
         custom = rules_dir / "my-custom-rule.md"
         custom.write_text("# user rule\n", encoding="utf-8")
-
+        retired = rules_dir / "docs-harness-plain-language.md"
+        retired.write_text("<!-- docs-harness:managed-host-rule:plain-language -->\nold\n", encoding="utf-8")
         win_res = install_host_hook("antigravity", ROOT, home_dir=self.home, is_windows=True)
-        sub_rule = rules_dir / "docs-harness-antigravity-subagents.md"
-        gui_rule = rules_dir / "docs-harness-windows-gui-launch.md"
-        self.assertEqual(win_res["rule_paths"], [str(sub_rule), str(gui_rule)])
+        sub_rule, out_rule, gui_rule = (rules_dir / n for n in ("docs-harness-antigravity-subagents.md", "docs-harness-output-rules.md", "docs-harness-windows-gui-launch.md"))
+        self.assertEqual(win_res["rule_paths"], [str(sub_rule), str(out_rule), str(gui_rule)])
         self.assertTrue(sub_rule.read_text(encoding="utf-8").startswith("---\ntrigger: always_on\n---"))
+        out_text = out_rule.read_text(encoding="utf-8")
+        self.assertTrue("保留少量关键文件名" in out_text and "Antigravity 右侧 Artifact 全幅面板" in out_text)
         self.assertIn("netstat -ano", gui_rule.read_text(encoding="utf-8"))
+        self.assertFalse(retired.exists())
         self.assertEqual(custom.read_text(encoding="utf-8"), "# user rule\n")
         self.assertEqual(install_host_hook("antigravity", ROOT, home_dir=self.home, is_windows=True)["changed"], [])
-
-        # 非 Windows 只写配额规则，不写 Windows 桌面启动规则；其他宿主不碰 rules 目录
+        # 非 Windows 只写全平台规则（配额与统一输出规范），不写 Windows 桌面启动规则；其他宿主不碰 rules 目录
         posix_home = Path(self._tmp.name) / "posix_home"
-        posix_res = install_host_hook("antigravity", ROOT, home_dir=posix_home, is_windows=False)
         posix_rules = antigravity_rules_dir(posix_home)
-        self.assertEqual(posix_res["rule_paths"], [str(posix_rules / "docs-harness-antigravity-subagents.md")])
-        self.assertTrue((posix_rules / "docs-harness-antigravity-subagents.md").is_file())
+        posix_rules.mkdir(parents=True)
+        (posix_rules / "docs-harness-plain-language.md").write_text("# user custom without marker\n", encoding="utf-8")
+        posix_res = install_host_hook("antigravity", ROOT, home_dir=posix_home, is_windows=False)
+        posix_expected = [str(posix_rules / n) for n in ("docs-harness-antigravity-subagents.md", "docs-harness-output-rules.md")]
+        self.assertEqual(posix_res["rule_paths"], posix_expected)
+        self.assertTrue(all(Path(p).is_file() for p in posix_expected) and (posix_rules / "docs-harness-plain-language.md").is_file())
         self.assertFalse((posix_rules / "docs-harness-windows-gui-launch.md").exists())
         claude_home = Path(self._tmp.name) / "claude_home"
-        claude_res = install_host_hook("claude-code", ROOT, home_dir=claude_home, is_windows=True)
-        self.assertEqual(claude_res["rule_paths"], [])
+        self.assertEqual(install_host_hook("claude-code", ROOT, home_dir=claude_home, is_windows=True)["rule_paths"], [])
         self.assertFalse(antigravity_rules_dir(claude_home).exists())
 
     def test_antigravity_preview_lists_rules_and_upgrade_refreshes_missing_rules(self) -> None:
         preview = inspect_host_hooks(home_dir=self.home, environ={}, selected_host="antigravity", is_windows=True)
-        self.assertTrue(any(p.endswith("docs-harness-antigravity-subagents.md") for p in preview["planned_files"]))
-        self.assertTrue(any(p.endswith("docs-harness-windows-gui-launch.md") for p in preview["planned_files"]))
+        for name in ("docs-harness-antigravity-subagents.md", "docs-harness-output-rules.md", "docs-harness-windows-gui-launch.md"):
+            self.assertTrue(any(p.endswith(name) for p in preview["planned_files"]))
         self.assertFalse(antigravity_rules_dir(self.home).exists())
 
         # 模拟老版本已配 hooks.json 但尚无受管规则：再次 apply 自动补齐且二次幂等
@@ -574,6 +578,7 @@ class ProjectInitUpgradeHostHookCliTest(HarnessTestBase):
         self.assertTrue(is_host_configured("antigravity", self.fake_home))
         rules_dir = antigravity_rules_dir(self.fake_home)
         self.assertTrue((rules_dir / "docs-harness-antigravity-subagents.md").is_file())
+        self.assertTrue((rules_dir / "docs-harness-output-rules.md").is_file())
         self.assertEqual((rules_dir / "docs-harness-windows-gui-launch.md").is_file(), os.name == "nt")
 
         # 新项目再次安装时检测到用户级已配置，不再要求选择，规则也已最新
@@ -581,14 +586,11 @@ class ProjectInitUpgradeHostHookCliTest(HarnessTestBase):
         second_project.mkdir()
         second = self._run_with_home("project", "init", "--target", str(second_project), "--apply")
         self.assertEqual(second["host_hook"]["status"], "already_configured")
-        self.assertIn("antigravity", second["host_hook"]["configured_hosts"])
-        self.assertEqual(second["host_hook"]["rules_updated"], [])
+        self.assertTrue("antigravity" in second["host_hook"]["configured_hosts"] and second["host_hook"]["rules_updated"] == [])
 
     def test_host_flag_rejected_on_non_install_actions(self) -> None:
         self._run_with_home("project", "init", "--target", str(self.project), "--apply", "--host", "skip")
-        err = self._run_with_home(
-            "project", "check", "--target", str(self.project), "--host", "antigravity", expect_code=2
-        )
+        err = self._run_with_home("project", "check", "--target", str(self.project), "--host", "antigravity", expect_code=2)
         self.assertEqual(err["code"], "unsupported_flag")
 
 
