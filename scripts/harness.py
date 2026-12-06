@@ -105,6 +105,7 @@ from asset_query import (
 )
 from cli_support import validate_action_flags
 from host_hooks import add_host_argument, reconcile_project_host_hook
+from host_plugins import add_plugin_parser, run_plugin_command
 from plan_amend import collect_plan_content_errors
 from plan_check import (
     PLAN_CHECK_ARCHIVE_EXEMPTION,
@@ -138,7 +139,7 @@ from plan_selection import (
     validate_selection,
 )
 
-VERSION = "2.42.0"
+VERSION = "2.43.0"
 CONFIG_SCHEMA = "docs-harness/project-config/v13"
 KNOWN_LEGACY_CONFIG_SCHEMAS = {
     f"docs-harness/project-config/v{version}" for version in range(1, 13)
@@ -202,6 +203,8 @@ MANAGED_MODULE_RELATIVE_FILES = (
     "asset_query.py",
     "cli_support.py",
     "host_hooks.py",
+    "host_plugin_audit.py",
+    "host_plugins.py",
     "host_rules.py",
     "plan_root_cause_hook.py",
     "agent_prompt.md",
@@ -4519,6 +4522,9 @@ def command_report(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
 def command_checklist(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     return run_checklist_check(args, safe_target, HarnessError)
 
+def command_plugin(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
+    return run_plugin_command(args, HarnessError)
+
 def command_runtime(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     """运行态证据包骨架生成（init）与校验（check）；不启动应用。"""
     target = safe_target(args.target)
@@ -4969,6 +4975,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_report_parser(commands)
     add_checklist_parser(commands)
+    add_plugin_parser(commands)
     add_runtime_parser(commands)
 
     view = commands.add_parser(
@@ -5144,6 +5151,8 @@ def dispatch_command(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         return command_report(args)
     if args.command == "checklist":
         return command_checklist(args)
+    if args.command == "plugin":
+        return command_plugin(args)
     if args.command == "runtime":
         return command_runtime(args)
     if args.command == "structure":

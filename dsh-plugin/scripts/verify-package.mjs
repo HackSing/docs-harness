@@ -35,6 +35,8 @@ const REQUIRED_FILES = [
   'vendor/harness/scripts/adr_assets.py',
   'vendor/harness/scripts/script_hygiene.py',
   'vendor/harness/scripts/host_hooks.py',
+  'vendor/harness/scripts/host_plugin_audit.py',
+  'vendor/harness/scripts/host_plugins.py',
   'vendor/harness/scripts/host_rules.py',
   'vendor/harness/scripts/plan_root_cause_hook.py',
   'vendor/harness/scripts/runtime_check.py',

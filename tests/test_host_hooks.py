@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -36,9 +37,10 @@ class HostHooksConfigTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.home = Path(self._tmp.name)
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
+        patcher = mock.patch.dict(os.environ, {"DOCS_HARNESS_SKIP_HOST_PLUGINS": "1"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self._tmp.cleanup)
 
     def test_all_six_hosts_install_detect_and_are_idempotent(self) -> None:
         # 预置既有设置，验证所有宿主写入均保留原有字段且幂等
@@ -536,8 +538,7 @@ class ProjectInitUpgradeHostHookCliTest(HarnessTestBase):
         super().tearDown()
 
     def _run_with_home(self, *args: str, env_extra: dict[str, str] | None = None, expect_code: int = 0) -> dict:
-        env = dict(os.environ)
-        env[HOME_OVERRIDE_ENV] = str(self.fake_home)
+        env = {**os.environ, HOME_OVERRIDE_ENV: str(self.fake_home), "DOCS_HARNESS_SKIP_HOST_PLUGINS": "1"}
         for key in list(env.keys()):
             if any(key.startswith(p) or key == p for p in (
                 "ANTIGRAVITY_", "AGY_", "CLAUDECODE", "CLAUDE_CODE_",

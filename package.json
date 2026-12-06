@@ -1,6 +1,6 @@
 {
   "name": "docs-harness",
-  "version": "2.42.0",
+  "version": "2.43.0",
   "private": true,
   "description": "默认直跑，并按需管理 Plan、Knowledge、Acceptance 全生命周期资产的 Docs Harness。",
   "files": [
@@ -65,6 +65,8 @@
     "scripts/asset_query.py",
     "scripts/cli_support.py",
     "scripts/host_hooks.py",
+    "scripts/host_plugin_audit.py",
+    "scripts/host_plugins.py",
     "scripts/host_rules.py",
     "scripts/plan_root_cause_hook.py",
     "scripts/routing_registry.py",

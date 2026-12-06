@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.43.0 - 2026-12-06
+
+- **Antigravity 配套插件 `agy-fast` 强安全审查门禁、后台自动更新锁死与个人优化规则同步**：新增受管模块 `scripts/host_plugin_audit.py` 与 `scripts/host_plugins.py` 并接入 `scripts/host_hooks.py`、`scripts/harness.py`、`scripts/cli_support.py`——在 `--host antigravity` 及已配置 Antigravity 环境的 `project init/upgrade --apply` 与新增 CLI `plugin audit` / `plugin upgrade [--apply]` 中实行「零前置执行 + Fail-Closed 静态安全审查」：纯静态暂存候选包（绝不运行远端 `npx`/`install.mjs`），逐项审查清单、符号链接、禁入二进制、`mcp_config.json`/`hooks.json` 白名单、JS 导入/动态执行/混淆/外链域名/凭据访问、Trojan Source 隐藏字符与 `rules/AGENTS.md` 提示词注入，任一阻断项命中即拦截（0 文件变更并落盘 `~/.gemini/cache/agy-fast/security-audit-last.json`）；审查通过后原子复制受审文件、强制将 `~/.gemini/cache/agy-fast/config.json` 的 `autoUpdate` 锁定为 `notify`（彻底禁止未经审查静默后台升级）并幂等同步受管个人优化规则 `rules/AGENTS.local.md`（不覆盖自定义版）；同步更新 `package.json`、`dsh-plugin/scripts/verify-package.mjs`、`docs/CODEMAP.md`、`docs/contracts.md`、`README.md`、`SKILL.md`、`tests/harness_test_base.py`、`tests/test_host_hooks.py`、`tests/test_host_plugins.py` 与 `tests/test_host_plugin_audit.py`。
+- **下游升级说明**：在任意电脑拉取 `docs-harness` 2.43.0 后对项目运行 `project upgrade --apply`（新电脑首次配置带 `--host antigravity`），即可刷新受管模块与本机 Antigravity 配套插件安全门禁；已安装 `agy-fast` 的电脑会自动锁定后台静默自动更新为 `notify`（保留 `off`）并同步受管 `rules/AGENTS.local.md`，后续升级 `agy-fast` 统一通过 `python3 scripts/harness.py plugin audit` / `plugin upgrade --apply` 先审后装。
+
 ## 2.42.0 - 2026-12-03
 
 - **`AGENTS.md` 22 KB/24 KB 分账预算提醒接入 `project check` / `project upgrade` 与 `assets-check`**：`scripts/asset_checks.py` 新增 `inspect_agents_file_budget`、`AGENTS_FILE_WARN_BYTES = 22_000` 与 `AGENTS_RUNBOOK_RELATIVE = "docs/agent-runbook.md"`，精确拆分「受管块字节 + 项目自定义字节」；`check_agents_file_budget` 在超 24,000 B 时附带分账与外置 `docs/agent-runbook.md` 指引（保持 `≤ 24,000 B` 在 `assets-check --strict` 零误报）；`scripts/harness.py` 的 `project check` / `project upgrade` 同步接入 `_agents_budget_finding`，超过 22,000 B 即出 `agents_budget_near_limit` 黄灯预警、超过 24,000 B 出 `agents_budget_exceeded` 黄灯告警。

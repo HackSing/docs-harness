@@ -6,7 +6,7 @@
 
 默认直接完成任务；仅在确有长期价值时，管理 Plan、Knowledge、Acceptance、ADR 四类项目资产的完整生命周期。
 
-[![Version](https://img.shields.io/badge/version-2.42.0-2563eb.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.43.0-2563eb.svg)](CHANGELOG.md)
 [![Assets Check](https://github.com/HackSing/docs-harness/actions/workflows/assets-check.yml/badge.svg)](https://github.com/HackSing/docs-harness/actions/workflows/assets-check.yml)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-16a34a.svg)](scripts/harness.py)
@@ -100,7 +100,7 @@ python3 /path/to/docs-harness/scripts/harness.py \
 
 跨版本升级必须使用新版本源码中的控制器。升级会保留项目正文、四类用户资产、质量账本以及已修改或归属不明的文件。
 
-`project init --apply` 与 `project upgrade --apply` 同时探测用户级「防治标 Stop Hook」（支持 `antigravity`、`claude-code`、`codex`、`qoder`、`zcode`、`deepseek-harness`）：未配置时，在交互终端会提示用户选择当前环境并写入 `~/.docs-harness/hooks/plan_root_cause_hook.py` 与对应宿主配置；非交互或 `--json` 模式不阻塞，返回 `host_hook.status=needs_host_selection`，可通过 `--host <环境|skip>` 显式指定。已配置后在后续项目安装/升级中自动识别并跳过。
+`project init --apply` 与 `project upgrade --apply` 同时探测用户级「防治标 Stop Hook」（支持 `antigravity`、`claude-code`、`codex`、`qoder`、`zcode`、`deepseek-harness`）：未配置时，在交互终端会提示用户选择当前环境并写入 `~/.docs-harness/hooks/plan_root_cause_hook.py` 与对应宿主配置；对 `antigravity` 宿主还会一并写入全局受管规则、对 `agy-fast` 插件执行**零前置执行强安全审查门禁**后再安装（任一安全检查未通过立即拦截、零文件落盘）、强制锁死插件后台静默自动更新（`autoUpdate: notify`）并同步个人优化规则 `rules/AGENTS.local.md`（不覆盖手写版）；后续升级 `agy-fast` 须通过 `python3 scripts/harness.py plugin audit` / `plugin upgrade --apply` 先审后装。非交互或 `--json` 模式不阻塞，返回 `host_hook.status=needs_host_selection`，可通过 `--host <环境|skip>` 显式指定。已配置后在后续项目安装/升级中自动识别跳过选择并幂等刷新规则、后台更新锁与插件状态。
 
 ### 4. 启用提交前检查
 
