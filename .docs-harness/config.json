@@ -1,7 +1,7 @@
 {
   "schema_version": "docs-harness/project-config/v13",
-  "version": "2.43.0",
-  "installed_script_fingerprint": "sha256:5da6fba395a03f0fd57a8aa8a20df07136eaa3f5db15a22bb94e81acc03bdd3d",
+  "version": "2.44.0",
+  "installed_script_fingerprint": "sha256:afc7ef7a7cda8dc4118a276c3d4ab5d39d5605904c7603b4ef43e0281c2304bd",
   "installed_module_fingerprints": {
     "managed_assets.py": "sha256:4c2962a8ee633b436e70b489cd4c883179da1b085a7080395a16dbb7b386d492",
     "asset_checks.py": "sha256:382418d9ac7fb80cf70adb5f20a6a2261372657d3719f6f4348c4c6892f58c1b",
@@ -17,9 +17,11 @@
     "usage_report.py": "sha256:2301476481e22a34cf3e51c7e270ef41e7e30412aa2ea0dbd8ed9c20fe2342f1",
     "report_check.py": "sha256:604e167841ad58d49c71730bb1fe5dd58d58b4406f233c4726b2775c4d7fac0e",
     "checklist_check.py": "sha256:f03e450f63aea64c92b856af7174c9a24b01dad68a717f688de1fd47ad6d7822",
-    "runtime_check.py": "sha256:81cfb36b10737f9a550109c6e0afc38a6f268c38b2ea1a60b6ad509ef377e637",
-    "runtime_init.py": "sha256:1dd085a31bdf9345cefcb6f7c739f53f6e8e0812fabb867573201203dc045f13",
-    "runtime_packet.py": "sha256:3a3aa2fb77a753bffc5a57025e78d0639ec319b9a282516bfe748d7aa1836585",
+    "runtime_check.py": "sha256:21e498bd4576d37163ee56f5f0130b465d76000842c0728d9bcb74336ed19f86",
+    "runtime_init.py": "sha256:0617c7bc26f823455fa247b0c92a6e2eda3240ef35d7e9f8b663882fbc22ed1c",
+    "runtime_packet.py": "sha256:18aeebd08afac707b850193af6306adaf0bbfbe5cc4a159464b3feff64949ac9",
+    "design_style_brief.py": "sha256:4a3b6ac779a8a2a63ae03474710b48a87f11d915e484a97cdfedc453f9869021",
+    "visual_review.py": "sha256:bfd469dab6b766f0b7c3b8d489350dbd3bf37fec1125169bbabc47efd4270264",
     "symbol_check.py": "sha256:951c47f090336d19b14aca8580d8b38604a09e25c497d45f7b70498849a72576",
     "acceptance_diagnostics.py": "sha256:4df32c789473d13f57e5a74feaefdd2154fce2dc5820d0a3f99dc315ce613b5f",
     "diagram_view.py": "sha256:6cb7319c353ce2957a2742a2b221769fa3c28d669c1ee46a7ecf82c70bd5f09a",
@@ -29,23 +31,23 @@
     "acceptance_amend.py": "sha256:ad623716c8ff57cf36555b8363f95e37d7d1d3865d1ed475d185c121df54e7dc",
     "acceptance_render.py": "sha256:fd160f46d10b20674d69798864eff51f63d01159c5569f77108b6103173031ae",
     "asset_query.py": "sha256:827f3ca3bbb3816cacb1b89a4083fbf4c183562da5c12051cb9a9ed66cfa02b2",
-    "cli_support.py": "sha256:db332c0b514b7cd95e813359bc15acd64f81d096020b2aa67d8c03e2686443a8",
+    "cli_support.py": "sha256:779055495d50459e28025edb941921b32e31014acdf0d5c6a11b6a3ce4f90cb1",
     "host_hooks.py": "sha256:18ef0a42b185c3b069b0ee50cf970c9b5cc5c2abe2b462ff84af26bb8df595f7",
     "host_plugin_audit.py": "sha256:6677a1ff543b817dae1bd92840b71b29da4072138ea716ce269e1346c3a94312",
     "host_plugins.py": "sha256:fee53bb77b269e16c7823abd9f1d811dc3f1c860919e9b4cd703d7508e3161c5",
     "host_rules.py": "sha256:f3c2cbb1c7af2140243e70d239cc1d0c4c5ddc9822bd12440a292f6eea599d46",
     "plan_root_cause_hook.py": "sha256:8819352a56f5ba5b4d468ee9aed885bd95790a7ddd6cb9da040fe2581101b634",
-    "agent_prompt.md": "sha256:d3f4d4df6caa742e1e0a7e8aedec9aa8ab4495e0884568247d84e3d38249188c"
+    "agent_prompt.md": "sha256:b7dcdc359257341123f894ff4b085c525017683d9c2b4aaea80051a4882a69fb"
   },
   "installed_plan_template_fingerprints": {
-    "levels/brief.json": "sha256:4183eb3aea91793398bcad0b977b89a79de24ea892f50fe3683565f171e81a30",
-    "levels/full.json": "sha256:f2f52a64a2f82766fb217f0999dd523835070dfbae311187dabcb1446dd96dcd",
-    "profiles/general.json": "sha256:5658d0b3d6c90c6fa7a404ebb753b633958400b2d6b957075815d58324d634b6",
-    "profiles/frontend-ui.json": "sha256:174bc298b4e654f63933e27a3102807e93232b64a69845e75fddb1adae414778",
-    "profiles/backend-service.json": "sha256:a21c9c5b7faa8885ff8bc8015ec3508cfd8a6c69dc3be32c6921a5dbd2c70dc7",
-    "profiles/bugfix.json": "sha256:4d625c357e5cdf3656b3622a11bdb305155ba628976f5ce554fade8b6b0c0f50",
-    "profiles/architecture.json": "sha256:7fafa76c24e67e47249819cf140a11d217dd2b2434bc1825ee10ba9531eeaf2d",
-    "profiles/migration-release.json": "sha256:67a2761e46f62d3d8f78007aa3577ce0384d7e8d70918cf403c3634b5f1d2118"
+    "levels/brief.json": "sha256:69d7ef2408541251282301dc57e9de17803027923966d734f797e1dfff13d8eb",
+    "levels/full.json": "sha256:a38460b4bc60978d5c55404e9830801f95db6bc295b972cad27ee7e3b5388c52",
+    "profiles/general.json": "sha256:2174cb968d5a64e6292772fd31770c6a7bd07623b107e3c42421d222012e825a",
+    "profiles/frontend-ui.json": "sha256:d86a1aa41ef8687553b697689d839dbd9905ac9878ef35da26be1e5d8cb78947",
+    "profiles/backend-service.json": "sha256:1d99ef99d2b7651df3ab155fd37efc00b60c3b6c5b89c57689b2d8862f60caed",
+    "profiles/bugfix.json": "sha256:d127843cf668be0288640c3099a84f26c6082f94f2485ee0844b4f0a4a83416f",
+    "profiles/architecture.json": "sha256:b6c9f59eedceed83bc293d5f461b86fc65a363af4e9cf6d473b653c9d203ccc2",
+    "profiles/migration-release.json": "sha256:b5af29c9ad7c169512ca099b5bfbf2a73cfeae37295cccfbabe3d166f1a8806c"
   },
   "installed_githook_fingerprints": {
     "pre-commit": "sha256:e9b730e659176c0dabbccca9773910d3261fee972afbb51f2e379642b238048c",

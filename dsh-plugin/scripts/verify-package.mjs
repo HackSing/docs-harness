@@ -42,6 +42,8 @@ const REQUIRED_FILES = [
   'vendor/harness/scripts/runtime_check.py',
   'vendor/harness/scripts/runtime_init.py',
   'vendor/harness/scripts/runtime_packet.py',
+  'vendor/harness/scripts/design_style_brief.py',
+  'vendor/harness/scripts/visual_review.py',
   'vendor/harness/scripts/agent_prompt.md',
   'vendor/harness/scripts/githooks/pre-commit',
   'vendor/harness/scripts/githooks/setup.sh',

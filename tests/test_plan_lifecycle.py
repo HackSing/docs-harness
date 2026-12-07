@@ -184,6 +184,7 @@ class PlanLifecycleTest(HarnessTestBase):
             self.assertTrue(fields[field_id]["guidance"])
         self.assertIn(".docs-harness/views/<task>-prototype.html", fields["interactive_prototype"]["guidance"])
         self.assertIn("产品视觉总监", fields["runtime_acceptance"]["guidance"])
+        self.assertIn("-visual-director-prompt.md", fields["runtime_acceptance"]["guidance"])
         self.assertIn("ui.visual_review", fields["runtime_acceptance"]["guidance"])
         self.assertIn("Dribbble", fields["visual_responsive"]["guidance"])
         self.assertIn("消费者", fields["consumer_copy"]["guidance"])

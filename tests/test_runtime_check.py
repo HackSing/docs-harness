@@ -392,7 +392,21 @@ class RuntimeCheckTest(HarnessTestBase):
         return {
             "reviewer": "product_visual_director_subagent",
             "verdict": "approved",
+            "style_profile": "web_app",
             "reviewed_screenshots": ["evidence/desktop.png", "evidence/mobile.png"],
+            "screenshot_observations": {
+                "evidence/desktop.png": "1440x900 desktop header shows search bar, two-column card grid, and top-right blue Create button",
+                "evidence/mobile.png": "390x844 mobile viewport collapses cards into single-column list with bottom sticky primary button",
+            },
+            "dimension_checks": {
+                "hierarchy": "Single blue primary Create CTA dominates first screen while secondary actions use muted outline style",
+                "spacing": "24px outer padding and consistent 16px vertical card gaps keep clear breathing room and baseline alignment",
+                "contrast": "Dark slate body text (#111827) on white surface achieves high contrast with restrained semantic badges",
+                "interaction": "Focused search input shows 2px ring and empty list card provides an explicit Create First Item button",
+                "copy": "All visible labels and error banners use plain user language with concrete retry steps and zero internal codes",
+                "responsive": "390x844 layout wraps long card titles into two lines cleanly with zero horizontal overflow or button overlap",
+            },
+            "token_compliance": "Checked src/styles/tokens.css and web_app rules: colors, 8px spacing, and 10px radii reuse project tokens",
             "findings": [
                 "P2: desktop 1440x900 primary CTA hierarchy and 16px card spacing are clear with no clipping",
                 "P2: mobile 390x844 error alert wraps cleanly and consumer copy gives a concrete retry action",
@@ -448,6 +462,93 @@ class RuntimeCheckTest(HarnessTestBase):
         non_ui["ui"]["visual_review"] = self.valid_visual_review()
         r5 = self.write_packet(".docs-harness/runtime/smoke/packet.json", non_ui)
         self.assert_rejected(r5, "runtime_ui_unexpected")
+
+        # 6. new/modified packet without screenshot_observations or dimension_checks is rejected
+        p6 = self.ui_packet()
+        legacy_only = {k: v for k, v in self.valid_visual_review().items() if k not in ("screenshot_observations", "dimension_checks")}
+        p6["ui"]["visual_review"] = legacy_only
+        r6 = self.write_packet("docs/runtime-verification/ui-smoke/packet.json", p6, self.ui_images())
+        res6 = self.run_cli("runtime", "check", "--target", str(self.project), "--packet", r6, expected=2)
+        self.assertIn("runtime_ui_visual_review_incomplete", {item["code"] for item in res6["errors"]})
+        self.assertTrue(any("ui-smoke-visual-director-prompt.md" in item["message"] for item in res6["errors"]))
+
+        # 7. duplicate screenshot observations or missing screenshot key rejected
+        p7 = self.ui_packet()
+        dup_obs = copy.deepcopy(self.valid_visual_review())
+        dup_obs["screenshot_observations"] = {
+            "evidence/desktop.png": "Header, card list, and primary CTA button rendered in main content area",
+            "evidence/mobile.png": "Header, card list, and primary CTA button rendered in main content area",
+        }
+        p7["ui"]["visual_review"] = dup_obs
+        r7 = self.write_packet("docs/runtime-verification/ui-smoke/packet.json", p7, self.ui_images())
+        self.assert_rejected(r7, "runtime_ui_visual_review_observations_duplicate")
+
+        p7b = self.ui_packet()
+        missing_obs = copy.deepcopy(self.valid_visual_review())
+        missing_obs["screenshot_observations"] = {"evidence/desktop.png": "1440x900 desktop header and two-column grid with primary CTA"}
+        p7b["ui"]["visual_review"] = missing_obs
+        r7b = self.write_packet("docs/runtime-verification/ui-smoke/packet.json", p7b, self.ui_images())
+        self.assert_rejected(r7b, "runtime_ui_visual_review_observations_invalid")
+
+        # 8. duplicate dimension checks or unfilled <...> skeleton placeholder rejected
+        p8 = self.ui_packet()
+        dup_dims = copy.deepcopy(self.valid_visual_review())
+        dup_dims["dimension_checks"]["spacing"] = dup_dims["dimension_checks"]["hierarchy"]
+        p8["ui"]["visual_review"] = dup_dims
+        r8 = self.write_packet("docs/runtime-verification/ui-smoke/packet.json", p8, self.ui_images())
+        self.assert_rejected(r8, "runtime_ui_visual_review_dimensions_duplicate")
+
+        p8b = self.ui_packet()
+        unfilled = copy.deepcopy(self.valid_visual_review())
+        unfilled["dimension_checks"]["copy"] = "<纯用户语言文案具体核查观察与放行依据（至少 12 字）>"
+        p8b["ui"]["visual_review"] = unfilled
+        r8b = self.write_packet("docs/runtime-verification/ui-smoke/packet.json", p8b, self.ui_images())
+        self.assert_rejected(r8b, "runtime_packet_placeholder_unfilled")
+
+        # 9. invalid style_profile or token_compliance copied from dimension_checks rejected
+        p9 = self.ui_packet()
+        bad_style = copy.deepcopy(self.valid_visual_review())
+        bad_style["style_profile"] = "neon_cyberpunk"
+        p9["ui"]["visual_review"] = bad_style
+        r9 = self.write_packet("docs/runtime-verification/ui-smoke/packet.json", p9, self.ui_images())
+        self.assert_rejected(r9, "runtime_ui_visual_review_style_invalid")
+
+        p9b = self.ui_packet()
+        dup_tok = copy.deepcopy(self.valid_visual_review())
+        dup_tok["token_compliance"] = dup_tok["dimension_checks"]["contrast"]
+        p9b["ui"]["visual_review"] = dup_tok
+        r9b = self.write_packet("docs/runtime-verification/ui-smoke/packet.json", p9b, self.ui_images())
+        self.assert_rejected(r9b, "runtime_ui_visual_review_token_duplicate")
+
+    def test_untouched_committed_legacy_visual_review_remains_compatible(self) -> None:
+        def git(*cmd: str) -> None:
+            subprocess.run(
+                ["git", "-C", str(self.project), "-c", "user.name=Test", "-c", "user.email=test@example.com", *cmd],
+                capture_output=True, text=True, check=True,
+            )
+
+        git("init")
+        pkt = self.ui_packet("legacy-ui")
+        pkt["ui"]["visual_review"] = {
+            "reviewer": "product_visual_director_subagent",
+            "verdict": "approved",
+            "reviewed_screenshots": ["evidence/desktop.png", "evidence/mobile.png"],
+            "findings": ["P2: legacy 4-field review committed before six-dimension schema tightening"],
+        }
+        rel = self.write_packet("docs/runtime-verification/legacy-ui/packet.json", pkt, self.ui_images())
+        # Before commit (untracked/new packet), 4-field format must be rejected
+        self.assert_rejected(rel, "runtime_ui_visual_review_incomplete")
+
+        # Once present in HEAD as an untouched historical packet, it passes cleanly
+        git("add", ".")
+        git("commit", "-m", "historical legacy visual_review packet")
+        ok = self.run_cli("runtime", "check", "--target", str(self.project), "--packet", rel)
+        self.assertEqual(ok["status"], "passed", ok)
+
+        # Touching/modifying the historical packet without upgrading to 6 dimensions rejects again
+        pkt["conclusion"] = "Updated conclusion on legacy UI packet without adding six-dimension checks."
+        self.write_json(rel, pkt)
+        self.assert_rejected(rel, "runtime_ui_visual_review_incomplete")
 
     def test_ui_packet_with_acceptance_ref_requires_visual_review(self) -> None:
         self.run_cli("project", "init", "--target", str(self.project), "--apply")

@@ -36,6 +36,7 @@ from asset_checks import (
 from report_check import add_report_parser, check_report
 from checklist_check import add_checklist_parser, run_checklist_check
 from runtime_check import RUNTIME_VERIFICATION_RELATIVE, check_packet
+from design_style_brief import VISUAL_STYLE_IDS
 from runtime_init import init_runtime_packet
 from runtime_packet import RISK_LEVELS, RUNTIME_PACKET_EXAMPLE, SURFACES, is_runtime_packet_ref
 from script_hygiene import check_script_line_endings
@@ -139,7 +140,7 @@ from plan_selection import (
     validate_selection,
 )
 
-VERSION = "2.43.0"
+VERSION = "2.44.0"
 CONFIG_SCHEMA = "docs-harness/project-config/v13"
 KNOWN_LEGACY_CONFIG_SCHEMAS = {
     f"docs-harness/project-config/v{version}" for version in range(1, 13)
@@ -192,6 +193,8 @@ MANAGED_MODULE_RELATIVE_FILES = (
     "runtime_check.py",
     "runtime_init.py",
     "runtime_packet.py",
+    "design_style_brief.py",
+    "visual_review.py",
     "symbol_check.py",
     "acceptance_diagnostics.py",
     "diagram_view.py",
@@ -4544,6 +4547,7 @@ def command_runtime(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
                 args.risk,
                 mock=bool(args.mock),
                 acceptance_ref=args.acceptance_ref,
+                style=args.style,
                 force=bool(args.force),
             )
         except FileExistsError as exc:
@@ -4871,6 +4875,11 @@ def add_runtime_parser(commands: argparse._SubParsersAction) -> None:
     runtime.add_argument("--task", help="任务 slug（init 必填，仅小写字母/数字/._-）")
     runtime.add_argument("--surface", choices=SURFACES, help="运行面（init 必填）")
     runtime.add_argument("--risk", choices=RISK_LEVELS, help="风险级别 simple|complex（init 必填）")
+    runtime.add_argument(
+        "--style",
+        choices=VISUAL_STYLE_IDS,
+        help="UI/封面设计风格预设（仅 UI init 可选；省略时按运行面与 iOS/Android 目录自动匹配）",
+    )
     runtime.add_argument("--mock", action="store_true", help="声明 environment.mock=true 并生成 mock 占位（仅 init）")
     runtime.add_argument("--acceptance-ref", help="关联活跃 Acceptance 路径 docs/acceptance/<name>.json（仅 init）")
     runtime.add_argument("--force", action="store_true", help="覆盖已存在的 packet.json（仅 init）")

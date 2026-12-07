@@ -38,7 +38,26 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
         )
         self.assertEqual(created["status"], "created")
         self.assertEqual(created["packet_ref"], "docs/runtime-verification/demo-ui/packet.json")
+        self.assertEqual(created["style_profile"], "mobile_adaptive")
+        self.assertEqual(created["design_brief_ref"], ".docs-harness/inputs/demo-ui-frontend-design-brief.md")
+        self.assertEqual(created["visual_review_prompt_ref"], ".docs-harness/inputs/demo-ui-visual-director-prompt.md")
         self.assertTrue((self.project / "docs/runtime-verification/demo-ui/evidence").is_dir())
+        self.assertTrue((self.project / created["design_brief_ref"]).is_file())
+        prompt_file = self.project / created["visual_review_prompt_ref"]
+        self.assertTrue(prompt_file.is_file())
+        prompt_text = prompt_file.read_text(encoding="utf-8")
+        for needle in (
+            "产品视觉总监",
+            "mobile_adaptive",
+            "docs/runtime-verification/demo-ui/evidence/viewport-1.png",
+            "docs/runtime-verification/demo-ui/evidence/viewport-2.png",
+            "screenshot_observations",
+            "dimension_checks",
+            "token_compliance",
+            "hierarchy",
+            "responsive",
+        ):
+            self.assertIn(needle, prompt_text)
 
         dup = self.run_cli(
             "runtime", "init",
@@ -91,6 +110,7 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
         packet["iterations"][0]["summary"] = "Pass 1 verified all mobile flows, states, data scenarios, and both viewports cleanly."
         packet["conclusion"] = "Mobile UI flows, states, data scenarios, and dual viewports passed local runtime verification cleanly."
 
+        # Unfilled visual_review skeleton placeholders must be rejected before director review is recorded
         self.write_packet(
             created["packet_ref"],
             packet,
@@ -99,6 +119,31 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
                 "viewport-2.png": b"mobile-vp-2" + b"b" * 2048,
             },
         )
+        self.assert_rejected(created["packet_ref"], "runtime_packet_placeholder_unfilled")
+
+        packet["ui"]["visual_review"] = {
+            "reviewer": "product_visual_director_subagent",
+            "verdict": "approved",
+            "style_profile": "mobile_adaptive",
+            "reviewed_screenshots": ["evidence/viewport-1.png", "evidence/viewport-2.png"],
+            "screenshot_observations": {
+                "evidence/viewport-1.png": "411x914 light home screen displays top title bar, 5 session cards, and bottom floating New Chat button",
+                "evidence/viewport-2.png": "320x914 narrow screen wraps session subtitles cleanly to two lines while keeping bottom CTA visible",
+            },
+            "dimension_checks": {
+                "hierarchy": "Floating primary New Chat button stands out clearly against neutral session list cards",
+                "spacing": "16px horizontal margin and 12px inter-card spacing keep icons and titles cleanly aligned",
+                "contrast": "Primary dark text and timestamp labels maintain sharp legibility on light card surfaces",
+                "interaction": "Pressed card ripple, loading shimmer, and empty-list Start Chat action give clear feedback",
+                "copy": "All titles, empty hints, and retry messages use plain consumer wording without error codes",
+                "responsive": "320x914 narrow viewport shows zero text clipping, button collision, or horizontal scroll overflow",
+            },
+            "token_compliance": "Verified mobile_adaptive thumb zone rules and consistent app theme color/radius/spacing variables",
+            "findings": [
+                "P2: 411x914 and 320x914 mobile screenshots pass all six visual director rubric dimensions cleanly",
+            ],
+        }
+        self.write_json(created["packet_ref"], packet)
         res = self.run_cli("runtime", "check", "--target", str(self.project), "--packet", created["packet_ref"])
         self.assertEqual(res["status"], "passed", res)
         self.assertEqual(res["errors"], [])
@@ -170,7 +215,11 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
             "--risk", "simple",
         )
         self.assertEqual(created["packet_ref"], ".docs-harness/runtime/demo-minor/packet.json")
+        self.assertEqual(created["design_brief_ref"], ".docs-harness/inputs/demo-minor-frontend-design-brief.md")
+        self.assertTrue((self.project / created["design_brief_ref"]).is_file())
+        self.assertNotIn("visual_review_prompt_ref", created)
         packet = self.read_packet(created["packet_ref"])
+        self.assertNotIn("visual_review", packet["ui"])
         self.assertEqual(len(packet["ui"]["viewports"]), 1)
         self.assertIn("visual_checks", packet["ui"])
         self.assertIn("copy_checks", packet["ui"])
@@ -248,6 +297,83 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
             expected=2,
         )
         self.assertEqual(bad_check["code"], "unsupported_flag")
+
+    def test_style_profiles_auto_detection_token_probe_and_cover_editorial(self) -> None:
+        # Seed project design tokens + ignored noise to verify bounded token probe
+        (self.project / "tailwind.config.ts").write_text("export default { theme: {} }\n", encoding="utf-8")
+        (self.project / "src/styles").mkdir(parents=True)
+        (self.project / "src/styles/tokens.css").write_text(":root { --color-brand: #0f172a; }\n", encoding="utf-8")
+        (self.project / "src/styles/globals.css").write_text(":root { --radius-card: 12px; }\n", encoding="utf-8")
+        (self.project / "node_modules/pkg").mkdir(parents=True)
+        (self.project / "node_modules/pkg/tokens.css").write_text(":root { --ignored: 1; }\n", encoding="utf-8")
+
+        # 1. Cover / poster style with token injection into both pre-implementation brief and director prompt
+        cover = self.run_cli(
+            "runtime", "init",
+            "--target", str(self.project),
+            "--task", "daily-poster",
+            "--surface", "web_ui",
+            "--risk", "complex",
+            "--style", "cover_editorial",
+        )
+        self.assertEqual(cover["style_profile"], "cover_editorial")
+        self.assertIn("tailwind.config.ts", cover["detected_token_files"])
+        self.assertIn("src/styles/tokens.css", cover["detected_token_files"])
+        self.assertIn("src/styles/globals.css", cover["detected_token_files"])
+        self.assertTrue(all("node_modules" not in item for item in cover["detected_token_files"]))
+
+        brief_md = (self.project / cover["design_brief_ref"]).read_text(encoding="utf-8")
+        director_md = (self.project / cover["visual_review_prompt_ref"]).read_text(encoding="utf-8")
+        for doc in (brief_md, director_md):
+            self.assertIn("cover_editorial", doc)
+            self.assertIn("src/styles/tokens.css", doc)
+            self.assertIn("出血", doc)
+
+        # 2. iOS directory auto-detects ios_hig; Android directory auto-detects android_material; desktop -> desktop_native
+        (self.project / "ios").mkdir()
+        ios_init = self.run_cli(
+            "runtime", "init", "--target", str(self.project),
+            "--task", "ios-sheet", "--surface", "mobile_ui", "--risk", "complex",
+        )
+        self.assertEqual(ios_init["style_profile"], "ios_hig")
+        self.assertIn("Apple Human Interface Guidelines", (self.project / ios_init["design_brief_ref"]).read_text(encoding="utf-8"))
+
+        (self.project / "ios").rmdir()
+        (self.project / "android").mkdir()
+        and_init = self.run_cli(
+            "runtime", "init", "--target", str(self.project),
+            "--task", "android-sheet", "--surface", "mobile_ui", "--risk", "complex",
+        )
+        self.assertEqual(and_init["style_profile"], "android_material")
+        self.assertIn("Material Design 3", (self.project / and_init["design_brief_ref"]).read_text(encoding="utf-8"))
+
+        desk_init = self.run_cli(
+            "runtime", "init", "--target", str(self.project),
+            "--task", "tray-panel", "--surface", "desktop_ui", "--risk", "complex",
+        )
+        self.assertEqual(desk_init["style_profile"], "desktop_native")
+
+        illus = self.run_cli(
+            "runtime", "init", "--target", str(self.project),
+            "--task", "empty-state-art", "--surface", "web_ui", "--risk", "complex",
+            "--style", "illustration_asset",
+        )
+        self.assertEqual(illus["style_profile"], "illustration_asset")
+        illus_brief = (self.project / illus["design_brief_ref"]).read_text(encoding="utf-8")
+        illus_prompt = (self.project / illus["visual_review_prompt_ref"]).read_text(encoding="utf-8")
+        for doc in (illus_brief, illus_prompt):
+            self.assertIn("illustration_asset", doc)
+            self.assertIn("硬白底贴片", doc)
+            self.assertIn("乱码伪英文字符", doc)
+
+        # 3. Non-UI surface rejects --style with helpful cover_editorial hint
+        non_ui_style = self.run_cli(
+            "runtime", "init", "--target", str(self.project),
+            "--task", "cli-bad-style", "--surface", "cli", "--risk", "simple",
+            "--style", "cover_editorial", expected=2,
+        )
+        self.assertEqual(non_ui_style["code"], "runtime_init_invalid")
+        self.assertIn("cover_editorial", non_ui_style["message"])
 
 
 if __name__ == "__main__":
