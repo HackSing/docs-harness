@@ -19,6 +19,25 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 | memware-cloud | `HackSing/memware-cloud` | 2026-11-22 以 2.36.0 接入 main（`d79efbb`）。Next.js + Cloudflare 项目，CI 不跑 harness 检查，只靠本机 pre-commit。接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 | antiwave | `HackSing/antiwave` | 2026-11-22 以 2.36.0 接入 main（`40d3358`），在临时 worktree 中完成。本机克隆目录名曾为 `aiwavetop`（当前本机已有 `d:\Project\antiwave`），接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 
+### 2026-12-07 批量升级（2.44.0）
+
+| 项目 | 升级前 | 新提交 | 结果 |
+|---|---|---|---|
+| dispatch | 2.40.0 | `75091ed` | 本机干净 `main` 原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+| suiyi | 2.40.0 | `ad97b6c` | 本机干净 `main` 原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 1 WARN） |
+| memware-cloud | 2.40.0 | `4013199` | 本机干净 `main` 原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| ai_study | 2.40.0 | `ffc3b01` | 本机干净 `main` 原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| antiwave | 2.43.0 | `1630e4d` | 本机干净 `main` 先 `pull --ff-only` 再原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 1 WARN） |
+| opc-skills | 2.40.0 | `bfa7f87` | 临时 worktree（`core.longpaths=true`），pushed（`main`），`project check` passed/in_head（本机工作区亦已刷入 2.44.0，保留本地未推提交未动） |
+| content-system | 2.40.0 | `79762ce` | 临时 worktree，pushed（`main`），`project check` passed/in_head（本机工作区亦已刷入 2.44.0，保留未提交业务改动未动） |
+| zbuddy-desktop | 2.43.0 | `722f1825` | 临时 worktree，GitHub 与 `codeup` 均已推送且哈希一致，`project check` passed/in_head（本机工作区亦已刷入 2.44.0，保留未提交业务改动未动） |
+| zbuddy-mobile | 2.43.0 | `f3a1de7` | 临时稀疏浅克隆（排除 `docs/external/`），pushed（仅 GitHub `main`），`project check` passed/in_head（本机工作区与 `zbuddy-recording-card-sdk` worktree 均已刷入 2.44.0，保留未提交业务改动未动） |
+| onceright | 2.40.0 | `57ebb08` | 临时浅克隆，pushed（`main`），`project check` passed/in_head |
+| awesome-llm-made-videos | 2.40.0 | `88ed2fe` | 临时浅克隆，pushed（`main`），`project check` passed/in_head |
+| avatanel | 2.40.0 | `cd39ab3` | 临时浅克隆，push `master`，`project check` passed/in_head |
+
+十二个维护中项目的远端均已升级并推送至 2.44.0（`zbuddy-desktop` GitHub 与 `codeup` 均已推送 `722f1825`），本机存在的 10 个工作区目录亦全部刷入 2.44.0 受管文件且未干扰任何进行中的本地业务改动。
+
 ### 2026-12-02 批量升级（2.40.0）
 
 | 项目 | 升级前 | 新提交 | 结果 |
