@@ -19,6 +19,25 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 | memware-cloud | `HackSing/memware-cloud` | 2026-11-22 以 2.36.0 接入 main（`d79efbb`）。Next.js + Cloudflare 项目，CI 不跑 harness 检查，只靠本机 pre-commit。接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 | antiwave | `HackSing/antiwave` | 2026-11-22 以 2.36.0 接入 main（`40d3358`），在临时 worktree 中完成。本机克隆目录名曾为 `aiwavetop`（当前本机已有 `d:\Project\antiwave`），接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 
+### 2026-12-08 批量升级（2.45.0）
+
+| 项目 | 升级前 | 新提交 | 结果 |
+|---|---|---|---|
+| dispatch | 2.44.0 | `5504b21` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+| suiyi | 2.44.0 | `9eb4078` | 临时 worktree，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 1 WARN；本机工作区亦已刷入 2.45.0，保留未提交业务改动未动） |
+| memware-cloud | 2.44.0 | `9faa169` | 临时浅克隆，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| ai_study | 2.44.0 | `1c68ef8` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| antiwave | 2.44.0 | `a68f6d1` | 临时 worktree，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN；本机工作区亦已刷入 2.45.0，保留未提交业务改动未动） |
+| opc-skills | 2.44.0 | `ceb110b0` | 临时 worktree，pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN；本机工作区亦已刷入 2.45.0，保留本地未推提交与业务改动未动） |
+| content-system | 2.44.0 | `f844200` | 临时浅克隆，pushed（`main`），`project check` passed/in_head（`red=0, yellow=1` 既有 TODO 格式；`assets-check --fast` 2 WARN） |
+| zbuddy-desktop | 2.44.0 | `108aad33` | 本机干净 `main` 拉新后原地升级，GitHub 与 `codeup` 均已推送且哈希一致，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 9 WARN） |
+| zbuddy-mobile | 2.44.0 | `cab6d44f` | 本机干净 `main` 拉新后原地升级，pushed（仅 GitHub `main`），`project check` passed/in_head（`red=0, yellow=1` 既有 TODO 格式；`assets-check --fast` 19 WARN） |
+| onceright | 2.44.0 | `5291a0b` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=1`；`assets-check --fast` 1 WARN） |
+| awesome-llm-made-videos | 2.44.0 | `41a87b5` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| avatanel | 2.44.0 | `a0b0f92` | 本机干净 `master` 拉新后原地升级，push `master`，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+
+十二个维护中项目的远端均已升级并推送至 2.45.0（`zbuddy-desktop` GitHub 与 `codeup` 均已推送 `108aad33`），本机存在的 10 个工作区目录亦全部更新至 2.45.0 受管文件且未干扰任何进行中的本地业务改动。
+
 ### 2026-12-07 批量升级（2.44.0）
 
 | 项目 | 升级前 | 新提交 | 结果 |
