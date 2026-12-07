@@ -328,6 +328,20 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
             self.assertIn("cover_editorial", doc)
             self.assertIn("src/styles/tokens.css", doc)
             self.assertIn("出血", doc)
+        # Visual asset styles get AI prompt guardrails (not web-app loading/prototype boilerplate) and dedicated viewports
+        self.assertIn("画芯与排版解耦", brief_md)
+        self.assertIn("配角与点缀必须写相对尺码", brief_md)
+        self.assertIn("runtime inspect", brief_md)
+        self.assertNotIn("加载态、错误恢复态与聚焦/悬停态", brief_md)
+        self.assertIn("Model=\"flash\"", director_md)
+        self.assertIn("纯看图禁脚本提速铁律", director_md)
+        self.assertIn("本地 0.3 秒图片体检摘要", director_md)
+        self.assertIn("--expected-size 1600x640 --expected-size 400x160", director_md)
+        self.assertIn("send_message", director_md)
+        self.assertIn("AI 纯净度与零畸变伪字", director_md)
+        cover_packet = self.read_packet(cover["packet_ref"])
+        self.assertEqual([vp["name"] for vp in cover_packet["ui"]["viewports"]], ["full-res", "thumb-400"])
+        self.assertEqual([vp["size"] for vp in cover_packet["ui"]["viewports"]], ["1600x640", "400x160"])
 
         # 2. iOS directory auto-detects ios_hig; Android directory auto-detects android_material; desktop -> desktop_native
         (self.project / "ios").mkdir()
@@ -365,6 +379,9 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
             self.assertIn("illustration_asset", doc)
             self.assertIn("硬白底贴片", doc)
             self.assertIn("乱码伪英文字符", doc)
+        illus_packet = self.read_packet(illus["packet_ref"])
+        self.assertEqual([vp["name"] for vp in illus_packet["ui"]["viewports"]], ["full-light", "compact-dark"])
+        self.assertEqual([vp.get("theme") for vp in illus_packet["ui"]["viewports"]], ["light", "dark"])
 
         # 3. Non-UI surface rejects --style with helpful cover_editorial hint
         non_ui_style = self.run_cli(
