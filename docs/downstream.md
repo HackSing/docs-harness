@@ -14,6 +14,20 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 | memware-cloud | `HackSing/memware-cloud` | 2026-11-22 以 2.36.0 接入 main（`d79efbb`）。Next.js + Cloudflare 项目，CI 不跑 harness 检查，只靠本机 pre-commit。接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 | antiwave | `HackSing/antiwave` | 2026-11-22 以 2.36.0 接入 main（`40d3358`），在临时 worktree 中完成。本机克隆目录名曾为 `aiwavetop`（当前本机已有 `d:\Project\antiwave`），接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 
+### 2026-12-08 批量升级（2.46.0）
+
+| 项目 | 升级前 | 新提交 | 结果 |
+|---|---|---|---|
+| ai_study | 2.45.0 | `1639e1b` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| memware-cloud | 2.45.0 | `653d22b` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| antiwave | 2.45.0 | `56ecd13` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+| zbuddy-desktop | 2.45.0 | `bb9ff4d5` | 本机干净 `main` 原地升级，GitHub 与 `codeup` 均已推送且哈希一致，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 9 WARN） |
+| opc-skills | 2.45.0 | `3ab4bd3` | 临时浅克隆（`core.longpaths=true`），pushed（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN；本机工作区亦已无冲突刷入 2.46.0，保留未提交业务改动未动） |
+| zbuddy-mobile | 2.45.0 | `4b22b5d` | 临时稀疏浅克隆（排除 `docs/external/`），pushed（仅 GitHub `main`），`project check` passed/in_head（`red=0, yellow=1` 既有 TODO 格式；`assets-check --fast` 19 WARN；本机工作区亦已无冲突刷入 2.46.0，保留未提交业务改动未动） |
+| avatanel | 2.45.0 | `50156d1` | 临时浅克隆，push `master`，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+
+七个维护中项目的远端均已升级并推送至 2.46.0（`zbuddy-desktop` GitHub 与 `codeup` 均已推送 `bb9ff4d5`），本机存在的 6 个工作区目录亦全部更新至 2.46.0 受管文件且未干扰任何进行中的本地业务改动；`dispatch`/`suiyi`/`onceright`/`awesome-llm-made-videos`/`content-system` 已按约定移出下游维护清单。
+
 ### 2026-12-08 批量升级（2.45.0）
 
 | 项目 | 升级前 | 新提交 | 结果 |
