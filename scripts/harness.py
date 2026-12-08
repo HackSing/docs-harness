@@ -33,7 +33,7 @@ from asset_checks import (
     run_assets_check,
     summarize_warnings,
 )
-from report_check import add_report_parser, check_report
+from report_check import add_report_parser, check_report, run_report_command
 from checklist_check import add_checklist_parser, run_checklist_check
 from runtime_check import RUNTIME_VERIFICATION_RELATIVE, check_packet
 from design_style_brief import VISUAL_STYLE_IDS
@@ -141,7 +141,7 @@ from plan_selection import (
     validate_selection,
 )
 
-VERSION = "2.45.0"
+VERSION = "2.46.0"
 CONFIG_SCHEMA = "docs-harness/project-config/v13"
 KNOWN_LEGACY_CONFIG_SCHEMAS = {
     f"docs-harness/project-config/v{version}" for version in range(1, 13)
@@ -4500,29 +4500,16 @@ def command_assets_check(args: argparse.Namespace) -> tuple[int, dict[str, Any]]
     return (0 if payload["status"] == "passed" else 1), payload
 
 def command_report(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
-    """收尾报告字段校验；路径相对 target 解析，绝对路径直接使用。"""
-    target = safe_target(args.target)
-    raw = Path(args.path)
-    path = raw if raw.is_absolute() else target / raw
-    if not path.is_file():
-        raise HarnessError(
-            f"收尾报告不存在：{args.path}",
-            code="report_missing",
-            next_action="传 --path .docs-harness/reports/<YYYY-MM-DD>-<任务名>.md",
-        )
-    try:
-        payload = check_report(path)
-    except ValueError as exc:
-        raise HarnessError(
-            f"收尾报告无法读取：{args.path}：{exc}",
-            code="report_unreadable",
-        ) from exc
-    payload["report_ref"] = (
-        path.relative_to(target).as_posix() if path.is_relative_to(target) else str(path)
+    """收尾报告预填（init）、字段校验（check）与一键收尾总检（closeout）。"""
+    return run_report_command(
+        args,
+        safe_target,
+        HarnessError,
+        runtime_checker=check_packet,
+        assets_checker=lambda cur, quick, is_strict: command_assets_check(
+            argparse.Namespace(target=str(cur), fast=quick, strict=is_strict, json=True, verbose=False)
+        )[1],
     )
-    if payload["missing"]:
-        payload["next_action"] = "补齐 missing 字段后重跑 report check；字段名见 FIELD_LABELS"
-    return (0 if payload["status"] == "passed" else 1), payload
 
 def command_checklist(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     return run_checklist_check(args, safe_target, HarnessError)

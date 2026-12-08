@@ -2,7 +2,7 @@
 name: docs-harness
 description: "默认不介入普通任务；仅按需提供项目知识、方案模板和真实验收记录。"
 metadata:
-  version: 2.45.0
+  version: 2.46.0
   status: active
 ---
 
@@ -160,7 +160,9 @@ python3 scripts/harness.py project uninstall --target <project> --json
 python3 scripts/harness.py project uninstall --target <project> --apply --json
 python3 scripts/harness.py plan check --target .
 python3 scripts/harness.py assets-check --target . --strict
+python3 scripts/harness.py report init --target . --task <task> [--packet <packet>]
 python3 scripts/harness.py report check --target . --path .docs-harness/reports/<report>.md
+python3 scripts/harness.py report closeout --target . --path .docs-harness/reports/<report>.md [--packet <packet>] [--strict]
 python3 scripts/harness.py checklist check --target . --path .docs-harness/tasks/<task>.md
 python3 scripts/harness.py plugin audit [--ref <tag>] [--source-dir <dir>] --json
 python3 scripts/harness.py plugin upgrade [--apply] [--ref <tag>] [--source-dir <dir>] --json

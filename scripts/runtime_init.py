@@ -7,6 +7,7 @@ from typing import Any
 
 from design_style_brief import (
     build_frontend_design_brief,
+    discover_capture_setup,
     discover_design_token_files,
     frontend_design_brief_relpath,
     is_visual_asset_style,
@@ -237,6 +238,7 @@ def _write_ui_prompts(
     risk: str,
     style_id: str,
     token_files: list[str],
+    capture_setup: dict[str, list[str]],
     packet_ref: str,
     evidence_rel: str,
     viewports: list[dict[str, Any]],
@@ -251,11 +253,13 @@ def _write_ui_prompts(
         brief_path,
         build_frontend_design_brief(
             task=task, surface=surface, style_id=style_id,
-            token_files=token_files, packet_ref=packet_ref, visual_prompt_ref=prompt_ref,
+            token_files=token_files, packet_ref=packet_ref,
+            visual_prompt_ref=prompt_ref, capture_setup=capture_setup,
         ),
     )
     payload["style_profile"] = style_id
     payload["detected_token_files"] = token_files
+    payload["detected_capture_setup"] = capture_setup
     payload["design_brief_ref"] = brief_ref
     if complex_ui and prompt_ref:
         atomic_write_text(
@@ -270,13 +274,14 @@ def _write_ui_prompts(
         payload["next_action"] = (
             f"动工前先阅读 {brief_ref} 锁定 {style_id} 风格与项目设计 Token；"
             f"完工截齐 {evidence_rel}/ 双图后先运行 runtime inspect{bleed_opt}（0.3 秒像素体检），"
-            f"再将体检摘要贴入 {prompt_ref} 委派轻量快速档只读子智能体执行「产品视觉总监」盲审并写入 ui.visual_review，"
-            f"最后运行 python3 scripts/harness.py runtime check --target . --packet {packet_ref} --json"
+            f"再将体检摘要贴入 {prompt_ref} 委派轻量快速档只读子智能体执行「产品视觉总监」盲审并原样写入 ui.visual_review，"
+            f"最后用 report init --task {task} --packet {packet_ref} 预填收尾记录并运行 report closeout --path <报告> --packet {packet_ref} --json 一键总检"
         )
     else:
         payload["next_action"] = (
-            f"动工前先阅读 {brief_ref} 对齐 {style_id} 端风格与项目设计 Token；"
-            f"补齐真实观察与 {evidence_rel}/ 截图后，运行 python3 scripts/harness.py runtime check --target . --packet {packet_ref} --json"
+            f"动工前先阅读 {brief_ref} 对齐 {style_id} 端风格、项目设计 Token 与既有截图底座；"
+            f"补齐精炼真实观察与 {evidence_rel}/ 截图后，用 report init --task {task} --packet {packet_ref} 预填收尾记录并运行 "
+            f"report closeout --path <报告> --packet {packet_ref} --json 一键完成运行态与收尾总检"
         )
 
 
@@ -294,6 +299,11 @@ def init_runtime_packet(
     target = Path(target).resolve()
     style_id = resolve_style_profile(target, surface, style) if surface in SURFACES else ""
     token_files = discover_design_token_files(target) if surface in UI_SURFACES else []
+    capture_setup = (
+        discover_capture_setup(target)
+        if (surface in UI_SURFACES and not is_visual_asset_style(style_id))
+        else {"helpers": [], "examples": [], "env_vars": []}
+    )
     packet = build_packet_skeleton(
         task, surface, risk,
         mock=mock, acceptance_ref=acceptance_ref,
@@ -326,12 +336,12 @@ def init_runtime_packet(
     }
     if surface in UI_SURFACES:
         _write_ui_prompts(
-            target, task, surface, risk, style_id, token_files,
+            target, task, surface, risk, style_id, token_files, capture_setup,
             packet_ref, evidence_rel, packet["ui"]["viewports"], payload,
         )
     else:
         payload["next_action"] = (
-            f"补齐真实观察与 {evidence_rel}/ 下的证据文件后，运行 "
-            f"python3 scripts/harness.py runtime check --target . --packet {packet_ref} --json"
+            f"补齐真实观察与 {evidence_rel}/ 下的证据文件后，用 report init --task {task} --packet {packet_ref} 预填收尾记录并运行 "
+            f"python3 scripts/harness.py report closeout --target . --path <报告> --packet {packet_ref} --json 一键总检"
         )
     return payload

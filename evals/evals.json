@@ -1,6 +1,6 @@
 {
   "schema_version": "docs-harness/evals/v3",
-  "version": "2.45.0",
+  "version": "2.46.0",
   "cases": [
     {
       "id": "direct-default-no-state",

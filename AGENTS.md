@@ -1,7 +1,7 @@
 # AGENTS.md
 
 <!-- docs-harness:managed-entry:start -->
-## Docs Harness 2.45.0：默认直跑，能力按需
+## Docs Harness 2.46.0：默认直跑，能力按需
 
 - 普通问答、只读检查、代码修改、构建测试直接执行，不走 Harness 流程、不建控制状态（仍按工作流第 5 条拆分委派）；用户要求“不使用 Harness”时严禁暗中恢复。
 - 先查当前源码与符号；仅缺少项目事实时跑 knowledge query，不得全量加载 docs/。
@@ -12,7 +12,7 @@
 - 前端原型与视觉审查：UI/封面动工前先跑 `runtime init [--style]` 读设计简报（分端风格+Token，生图画芯与排版解耦），大改先出 `-prototype.html` 确认；完工先跑 `runtime inspect` 体检再派轻量档只读「产品视觉总监」纯看图裁决（禁写脚本、≤3 轮复用复审，写 `ui.visual_review`）。
 - 验证默认后台：单测、构建、静态检查和接口验证放后台进程执行，输出重定向到日志只读摘要；Web/桌面 UI 用隐藏窗口、离屏渲染或截图接口；模拟器用 headless 启动，断言与截图走 CLI。不得弹出可见窗口、抢焦点、使用全屏/置顶遮罩、闪烁任务栏或播放声音，也不得自动打开资源管理器、图片查看器或文件夹；截图与日志直接写入证据目录。只有真实硬件、系统权限、原生弹窗等确实无法后台的验证才上前台：先用一条消息说明会出现什么窗口、持续多久、为什么必须前台，窗口保持最小且不抢焦点，结束后关闭全部验证窗口并恢复用户原前台窗口；用户正在工作或可合并时延后集中一次完成。收尾写明前台/后台、显示了什么、持续多久；未提前说明的前台验证视为未完成。
 - 高风险动作走原生授权与沙箱，不建第二套 Gate。不可逆动作（删除、清空、覆盖、数据库迁移）执行前必须取得用户明确同意，不得以数据为空、可重建或宿主已放行为理由跳过确认。
-- 一次性输入 JSON 放 `.docs-harness/inputs/`；预计跨多批、跨会话交接或防压缩的任务把进度清单写入 `.docs-harness/tasks/<任务名>.md`（`checklist check --path <清单>` 自检）；有改动的任务把证据写入收尾记录 `.docs-harness/reports/<YYYY-MM-DD>-<任务名>.md`（`report check --path <报告>` 自检；运行态任务另写证据包路径、runtime check 退出码与前台/后台验证说明），回复只给路径。各命令契约、必填字段与示例见 `python3 scripts/harness.py <cmd> --help`。
+- 一次性输入 JSON 放 `.docs-harness/inputs/`；预计跨多批、跨会话交接或防压缩的任务把进度清单写入 `.docs-harness/tasks/<任务名>.md`（`checklist check --path <清单>` 自检）；有改动的任务用 `report init` 建收尾记录 `.docs-harness/reports/<YYYY-MM-DD>-<任务名>.md` 并用 `report closeout --path <报告> [--packet <包>]` 一键总检（运行态任务另写证据包路径、runtime check 退出码与前台/后台验证说明），回复只给路径。各命令契约、必填字段与示例见 `python3 scripts/harness.py <cmd> --help`。
 - 不在无证据或无明确维护任务时自动更新 Knowledge、Changelog、TODO 或质量账本；架构决策由主 agent 通过 `adr create` 登记。改动涉及用户可见行为、对外契约或版本发布时更新 CHANGELOG；产生待跟进事项时登记 TODO。
 
 ## 协作准则

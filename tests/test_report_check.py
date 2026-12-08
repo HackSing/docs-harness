@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -91,6 +92,128 @@ class ReportCheckTest(HarnessTestBase):
             "--path", ".docs-harness/reports/missing.md", expected=2,
         )
         self.assertEqual(payload["code"], "report_missing")
+
+    def _init_git_and_harness(self) -> None:
+        subprocess.run(["git", "init"], cwd=str(self.project), capture_output=True, check=True)
+        self.run_cli("project", "init", "--target", str(self.project), "--apply", "--host", "skip", expected=3)
+
+    def test_report_init_prefills_git_and_packet_and_rejects_unfilled_check(self) -> None:
+        self._init_git_and_harness()
+        (self.project / "src").mkdir(exist_ok=True)
+        (self.project / "src/feature.py").write_text("VALUE = 1\n", encoding="utf-8")
+        pkt_path = self.project / ".docs-harness/runtime/demo/packet.json"
+        pkt_path.parent.mkdir(parents=True, exist_ok=True)
+        pkt_path.write_text(
+            '{"surface": "mobile_ui", "risk": "simple", '
+            '"ui": {"visual_review": {"verdict": "approved"}}, '
+            '"uncovered": ["未在真机验证推送弹窗"]}',
+            encoding="utf-8",
+        )
+        created = self.run_cli(
+            "report", "init",
+            "--target", str(self.project),
+            "--task", "demo-closeout",
+            "--packet", ".docs-harness/runtime/demo/packet.json",
+        )
+        self.assertEqual(created["status"], "created")
+        self.assertIn("src/feature.py", created["changed_files"])
+        self.assertEqual(created["packet_ref"], ".docs-harness/runtime/demo/packet.json")
+        body = (self.project / created["report_ref"]).read_text(encoding="utf-8")
+        self.assertIn("`src/feature.py`", body)
+        self.assertIn("approved", body)
+        self.assertIn("未在真机验证推送弹窗", body)
+
+        # 未补填命令与退出码的骨架必须被 report check 拒绝
+        unfilled = self.run_cli(
+            "report", "check",
+            "--target", str(self.project),
+            "--path", created["report_ref"],
+            expected=1,
+        )
+        self.assertEqual(unfilled["status"], "failed")
+        self.assertIn("验证命令", unfilled["missing"])
+        self.assertIn("退出结果", unfilled["missing"])
+
+        # 无 --force 时拒绝覆盖已有报告，传 --force 允许覆盖
+        dup = self.run_cli(
+            "report", "init",
+            "--target", str(self.project),
+            "--task", "demo-closeout",
+            expected=2,
+        )
+        self.assertEqual(dup["code"], "report_exists")
+        forced = self.run_cli(
+            "report", "init",
+            "--target", str(self.project),
+            "--task", "demo-closeout",
+            "--force",
+        )
+        self.assertEqual(forced["status"], "created")
+
+    def test_report_closeout_combines_report_runtime_assets_and_git_status(self) -> None:
+        self._init_git_and_harness()
+        (self.project / "src").mkdir(exist_ok=True)
+        (self.project / "src/demo.py").write_text("X = 1\n", encoding="utf-8")
+        good_report = self.write_report(
+            "## 改动路径\n- `src/demo.py`\n\n## 验证命令与退出码\n"
+            "- `python -m unittest` -> 退出码 0\n\n## 验证层级\n- focused_test\n\n## 未覆盖项\n- 无\n",
+            "2026-12-08-good.md",
+        )
+        ok = self.run_cli(
+            "report", "closeout",
+            "--target", str(self.project),
+            "--path", good_report,
+        )
+        self.assertEqual(ok["status"], "passed", ok)
+        self.assertEqual(ok["failed_checks"], [])
+        self.assertEqual(ok["checks"]["report"]["status"], "passed")
+        self.assertEqual(ok["checks"]["assets"]["status"], "passed")
+        self.assertTrue(any("src/demo.py" in line for line in ok["git_status"]))
+
+        # 缺失必填字段的报告在 closeout 中汇总为 failed
+        bad_report = self.write_report("## 改动路径\n- `src/demo.py`\n", "2026-12-08-bad.md")
+        fail = self.run_cli(
+            "report", "closeout",
+            "--target", str(self.project),
+            "--path", bad_report,
+            expected=1,
+        )
+        self.assertEqual(fail["status"], "failed")
+        self.assertIn("report", fail["failed_checks"])
+
+        # 联动非法 --packet 时在 closeout 中汇总为 runtime 失败
+        bad_pkt = self.project / ".docs-harness/runtime/bad/packet.json"
+        bad_pkt.parent.mkdir(parents=True, exist_ok=True)
+        bad_pkt.write_text('{"schema_version": "bad"}', encoding="utf-8")
+        rt_fail = self.run_cli(
+            "report", "closeout",
+            "--target", str(self.project),
+            "--path", good_report,
+            "--packet", ".docs-harness/runtime/bad/packet.json",
+            expected=1,
+        )
+        self.assertEqual(rt_fail["status"], "failed")
+        self.assertIn("runtime", rt_fail["failed_checks"])
+
+        # 传不存在的 --packet 返回结构化错误
+        missing_pkt = self.run_cli(
+            "report", "closeout",
+            "--target", str(self.project),
+            "--path", good_report,
+            "--packet", ".docs-harness/runtime/missing/packet.json",
+            expected=2,
+        )
+        self.assertEqual(missing_pkt["code"], "runtime_packet_missing")
+
+        # cli_support 拒绝不匹配的 flag
+        bad_flag = self.run_cli(
+            "report", "init",
+            "--target", str(self.project),
+            "--task", "bad-flag",
+            "--strict",
+            expected=2,
+        )
+        self.assertEqual(bad_flag["code"], "unsupported_flag")
 
 
 if __name__ == "__main__":

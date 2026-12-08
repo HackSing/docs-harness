@@ -120,6 +120,9 @@ class HostPluginsFlowTest(unittest.TestCase):
         cfg = json.loads(agy_fast_updater_config_path(self.home).read_text(encoding="utf-8"))
         self.assertEqual(cfg["autoUpdate"], "notify")
         self.assertEqual(agy_fast_local_rule_path(self.home).read_text(encoding="utf-8"), AGY_FAST_LOCAL_RULE_CONTENT)
+        self.assertIn("read the whole file in one `read_file` call", AGY_FAST_LOCAL_RULE_CONTENT)
+        self.assertIn("one parallel `read_file` batch", AGY_FAST_LOCAL_RULE_CONTENT)
+        self.assertIn("global SDK/build lock", AGY_FAST_LOCAL_RULE_CONTENT)
         self.assertEqual(len(calls), 2)
 
         # 二次运行：已安装不再克隆、后台更新锁已生效、规则最新，零变更

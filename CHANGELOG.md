@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.46.0 - 2026-12-08
+
+- **全任务两步收尾引擎（`report init` + `report closeout`）**：升级 `scripts/report_check.py`、`scripts/harness.py`、`scripts/cli_support.py`、`scripts/agent_prompt.md` 与 `scripts/runtime_init.py`——新增 `python3 scripts/harness.py report init --target . --task <task> [--packet <packet>] [--force]`（0.2 秒自动读取 `git status` 改动路径与可选运行态证据包摘要/视觉审查结论/未覆盖项生成 5 项标准收尾骨架，未补齐命令与退出码仍被 `report check` 严格拒绝）及 `python3 scripts/harness.py report closeout --target . --path <report> [--packet <packet>] [--strict] --json`（单次调用串联 `report check` + 可选 `runtime check` + `assets-check` + `git status` 快照），将各类有改动任务的收尾检查从 3–4 轮压为 1 轮。
+- **前端离屏截图底座、样例与触发开关零配置自动探针（`discover_capture_setup`）**：升级 `scripts/design_style_brief.py` 与 `scripts/runtime_init.py`——在交互 UI 的 `runtime init` 阶段有界扫描项目既有的离屏截图工具/配置（如 `runtime_capture.dart`、`playwright.config.*` 等，弱词文件名叠加 UI/图片语义内容核验避免误命中非 UI 抓包/日志脚本）、1–2 份引用该底座的截图测试样例及代码中的截图开关环境变量（如 `CAPTURE_RUNTIME_EVIDENCE`），直接写入 `.docs-harness/inputs/<task>-frontend-design-brief.md` 与 `detected_capture_setup`，业务项目零改动、零注释配置升级即用。
+- **防串行读/防工具撞锁与视觉审查直通规则升级**：升级 `scripts/host_plugins.py`（受管 `agy-fast` 个人规则 `AGENTS.local.md`：禁止在 `run_checks` 内并发跑共用全局 SDK/构建锁命令如 `flutter analyze` + `flutter test`；≤300 行短文件单次整读不切 120 行；写测试/新模块前一次性列齐依赖并行批量读取；>150k 长对话不重复读已委派视觉审查的截图；收尾合并写入并走 `report closeout`）与 `scripts/host_rules.py`（`docs-harness-antigravity-subagents.md` 新增全任务两步收尾提速铁律、视觉审查结构化 JSON 直通及 C 级 `risk=simple` 本地临时包精炼边界），0 字节额外占用项目 `AGENTS.md` 预算。
+- **文档契约与测试同步**：更新 `docs/CODEMAP.md`、`docs/contracts.md`、`SKILL.md`、`tests/test_report_check.py`、`tests/test_runtime_init.py`、`tests/test_host_plugins.py`、`tests/test_host_hooks.py`。
+- **下游升级说明**：在任意项目运行 `python3 <docs-harness>/scripts/harness.py project upgrade --target <project> --apply`，即可刷新受管脚本、`AGENTS.md` 至 `2.46.0`，并在 Antigravity 环境自动刷新 `~/.gemini/config/rules/docs-harness-antigravity-subagents.md` 与 `agy-fast` 的 `rules/AGENTS.local.md`；存量运行态证据包与历史报告零迁移完全兼容。
+
 ## 2.45.0 - 2026-12-07
 
 - **0.3 秒本地确定性截图像素体检（`scripts/image_probe.py` & `runtime inspect`）**：新增零外部 API 依赖受管模块 `scripts/image_probe.py` 并接入 `scripts/harness.py`、`scripts/cli_support.py`、`scripts/runtime_check.py` 与 `scripts/runtime_packet.py`——提供 `python3 scripts/harness.py runtime inspect --target . --image <图1> [--image <图2> ...] [--expected-size WxH ...] [--check-bleed] --json` 独立体检入口（纯标准库解析 PNG/JPEG/GIF/WebP 真实宽高与视口尺寸匹配、跨图重复检测；本机具备 Pillow 时自动补全白/黑单色废图、四边边缘漏底断层与封面/插图四边安全出血留白探测，无 Pillow 时优雅降级为 `header_only` 不报错），输出可直接贴入盲审任务书的 `summary_lines`；`runtime check` 同步复用同一校验函数，对可识别真实图片头的截图硬拒白/黑废图（`runtime_ui_image_blank`）与方向/尺寸错配（`runtime_ui_viewport_size_mismatch`），对边缘漏底与紧出血报 WARN 不误杀满铺摄影图。

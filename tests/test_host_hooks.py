@@ -189,7 +189,7 @@ class HostHooksConfigTest(unittest.TestCase):
         sub_rule, out_rule, gui_rule = (rules_dir / n for n in ("docs-harness-antigravity-subagents.md", "docs-harness-output-rules.md", "docs-harness-windows-gui-launch.md"))
         self.assertEqual(win_res["rule_paths"], [str(sub_rule), str(out_rule), str(gui_rule)])
         sub_text = sub_rule.read_text(encoding="utf-8")
-        self.assertTrue(sub_text.startswith("---\ntrigger: always_on\n---") and all(k in sub_text for k in ('Model="flash"', "runtime inspect", "send_message", "画芯与排版解耦")))
+        self.assertTrue(sub_text.startswith("---\ntrigger: always_on\n---") and all(k in sub_text for k in ('Model="flash"', "runtime inspect", "send_message", "画芯与排版解耦", "全任务两步收尾提速铁律", "report closeout")))
         out_text = out_rule.read_text(encoding="utf-8")
         self.assertTrue("保留少量关键文件名" in out_text and "Antigravity 右侧 Artifact 全幅面板" in out_text)
         self.assertIn("netstat -ano", gui_rule.read_text(encoding="utf-8"))

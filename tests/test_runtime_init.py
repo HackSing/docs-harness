@@ -392,6 +392,69 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
         self.assertEqual(non_ui_style["code"], "runtime_init_invalid")
         self.assertIn("cover_editorial", non_ui_style["message"])
 
+    def test_runtime_init_auto_probes_capture_helpers_examples_and_env_vars(self) -> None:
+        # 1. Flutter-style subproject capture helper + env-gated test + ignored node_modules noise
+        (self.project / "app/test/support").mkdir(parents=True)
+        (self.project / "app/test/support/runtime_capture.dart").write_text(
+            "import 'dart:io';\nfinal sdk = Platform.environment['FLUTTER_ROOT'];\n",
+            encoding="utf-8",
+        )
+        (self.project / "app/test/plain_unit_test.dart").write_text(
+            "void main() {}\n", encoding="utf-8",
+        )
+        (self.project / "app/test/e2e_flow_test.dart").write_text(
+            "import 'support/runtime_capture.dart';\n"
+            "final on = Platform.environment['CAPTURE_RUNTIME_EVIDENCE'] == '1';\n",
+            encoding="utf-8",
+        )
+        (self.project / "node_modules/pkg/test").mkdir(parents=True)
+        (self.project / "node_modules/pkg/test/runtime_capture.ts").write_text(
+            "const x = process.env.CAPTURE_IGNORED;\n", encoding="utf-8",
+        )
+        (self.project / "scripts/diagnostics").mkdir(parents=True)
+        (self.project / "scripts/diagnostics/capture_target.py").write_text(
+            "# HID keyboard packet logger\nimport sys\n",
+            encoding="utf-8",
+        )
+
+        mobile = self.run_cli(
+            "runtime", "init",
+            "--target", str(self.project),
+            "--task", "mobile-capture-probe",
+            "--surface", "mobile_ui",
+            "--risk", "simple",
+        )
+        setup = mobile["detected_capture_setup"]
+        self.assertEqual(setup["helpers"], ["app/test/support/runtime_capture.dart"])
+        self.assertEqual(setup["examples"], ["app/test/e2e_flow_test.dart"])
+        self.assertEqual(setup["env_vars"], ["CAPTURE_RUNTIME_EVIDENCE"])
+        brief_md = (self.project / mobile["design_brief_ref"]).read_text(encoding="utf-8")
+        self.assertIn("app/test/support/runtime_capture.dart", brief_md)
+        self.assertIn("app/test/e2e_flow_test.dart", brief_md)
+        self.assertIn("CAPTURE_RUNTIME_EVIDENCE", brief_md)
+        self.assertNotIn("FLUTTER_ROOT", brief_md)
+        self.assertNotIn("CAPTURE_IGNORED", brief_md)
+
+        # 2. Playwright-style web project (config + spec calling page.screenshot + process.env)
+        (self.project / "playwright.config.ts").write_text("export default {};\n", encoding="utf-8")
+        (self.project / "e2e").mkdir(parents=True)
+        (self.project / "e2e/home.spec.ts").write_text(
+            "const flag = process.env.CAPTURE_WEB_SCREENSHOTS;\n"
+            "await page.screenshot({ path: 'out.png' });\n",
+            encoding="utf-8",
+        )
+        web = self.run_cli(
+            "runtime", "init",
+            "--target", str(self.project),
+            "--task", "web-capture-probe",
+            "--surface", "web_ui",
+            "--risk", "complex",
+        )
+        web_setup = web["detected_capture_setup"]
+        self.assertIn("playwright.config.ts", web_setup["helpers"])
+        self.assertIn("e2e/home.spec.ts", web_setup["examples"])
+        self.assertIn("CAPTURE_WEB_SCREENSHOTS", web_setup["env_vars"])
+
 
 if __name__ == "__main__":
     unittest.main()

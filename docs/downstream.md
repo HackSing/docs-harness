@@ -6,16 +6,11 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 
 | 项目 | 远端仓库 | 备注 |
 |---|---|---|
-| dispatch | `HackSing/dispatch` | |
-| opc-skills | `HackSing/opc-skills` | Windows 上克隆会因超长文件名失败；需要模拟下游时改用 dispatch |
-| suiyi | `HackSing/suiyi` | |
+| opc-skills | `HackSing/opc-skills` | Windows 上克隆会因超长文件名失败；需要模拟下游时改用 `ai_study` 或 `memware-cloud` |
 | zbuddy-mobile | `HackSing/zbuddy-mobile` | 2026-10-25 以干净 worktree 升级到 2.34.0（main `06dd5b0`）；本机克隆仍在 `feat/membership`，未改动。仓库内存在 585 字符路径，Windows 完整 worktree 会失败；升级时用临时稀疏克隆排除 `docs/external/`。 |
 | zbuddy-desktop | `HackSing/zbuddy-desktop` | 2026-10-25 升级到 2.34.0（main `09f75d0b`）；本机 main 落后 1 个提交，需 pull。`origin` 配了 GitHub 与 codeup 两个 pushurl，推送 `origin` 会同时推两边；推送前先 `git config --get-all remote.origin.pushurl` 确认。codeup 一律走 SSH（`git@codeup.aliyun.com:6819b146f9ff7623b1eca75a/zbuddy-desktop.git`）：HTTPS 在没有终端的会话里取不到凭据，推送会失败。pushurl 还是 HTTPS 的机器，先删 HTTPS 那条：`git remote set-url --push --delete origin 'codeup\.aliyun\.com'`，再加 SSH：`git remote set-url --push --add origin git@codeup.aliyun.com:6819b146f9ff7623b1eca75a/zbuddy-desktop.git`，最后用 `git push --dry-run origin main` 确认输出两行结果。脚本里推送可加 `GIT_SSH_COMMAND="ssh -o BatchMode=yes"`，缺钥匙时直接报错，不会卡在密码提示上 |
 | ai_study | `HackSing/ai_study` | 2026-09-24 以 2.21.1 接入 main。功能分支 `feat/theorem-formula-rules` 也新增过 `CLAUDE.md`，合并 main 时会出现双方新增冲突：保留分支版本，再跑一次 `project upgrade --apply` 补回受管区块 |
-| onceright | `HackSing/onceright` | 2026-09-27 以 2.24.0 接入 main；2026-10-03 升级到 2.25.0，删掉 `CLAUDE.md` 块外自己写的 `@AGENTS.md`，改由受管区块导入，受管正文只加载一遍；2026-10-23 升级到 2.33.0 并加入路由 shadow 灰度（`routing/registry.json`，Windows 用户级 hook）；2026-10-25 以干净 worktree 升级到 2.34.0，`routing/` 注册表提交 `78fd240`（harness 升级为 `44437be`），本机未提交的视频改动未触碰，main 落后 2 个提交，需 pull |
-| awesome-llm-made-videos | `HackSing/awesome-llm-made-videos` | 2026-09-27 以 2.24.0 接入 main。公开仓库 |
 | avatanel | `HackSing/avatanel` | 默认分支是 `master`，推送用 `git -C <下游目录> push origin master`。`.docs-harness/inputs/` 里有早期提交入库的一次性输入文件，2.16.1 起该目录带嵌套 `.gitignore`，会出现旧文件受跟踪、新文件被忽略的混合状态，处置待定 |
-| content-system | `HackSing/content-system` | 2026-10-06 以 2.28.0 接入 main（原仅本地 git，现已配置 GitHub 远端）。接入时删掉了 `CLAUDE.md` 里自己写的 `@AGENTS.md`，改由受管区块导入（同 onceright），`@TODO.md` 保留。2026-11-26 本机工作区有大量未提交改动且与远端分叉，升级通过临时浅克隆仅同步远端 `origin/main` |
 | memware-cloud | `HackSing/memware-cloud` | 2026-11-22 以 2.36.0 接入 main（`d79efbb`）。Next.js + Cloudflare 项目，CI 不跑 harness 检查，只靠本机 pre-commit。接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 | antiwave | `HackSing/antiwave` | 2026-11-22 以 2.36.0 接入 main（`40d3358`），在临时 worktree 中完成。本机克隆目录名曾为 `aiwavetop`（当前本机已有 `d:\Project\antiwave`），接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 
@@ -178,6 +173,18 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 | dsh-buddy | 2.21.0 | 远端 `HackSing/dsh-buddy` |
 | dsh | 2.21.0 | 非 git 仓，原地安装 |
 | dsh-plugin | 2.12.3 | 本仓 `dsh-plugin/` 子目录，随 DSH Buddy 预装；`vendor/` 的引擎同步（`npm run seed-vendor` + `extract-block`）一并搁置 |
+
+## 已移出下游清单
+
+以下项目自 2026-12-08 起不再计入下游项目，发版时不升级、不检查（项目内既有文件保留未卸载）。
+
+| 项目 | 移出前版本 | 远端仓库 |
+|---|---|---|
+| dispatch | 2.45.0 | `HackSing/dispatch` |
+| suiyi | 2.45.0 | `HackSing/suiyi` |
+| onceright | 2.45.0 | `HackSing/onceright` |
+| awesome-llm-made-videos | 2.45.0 | `HackSing/awesome-llm-made-videos` |
+| content-system | 2.45.0 | `HackSing/content-system` |
 
 ## 升级步骤
 

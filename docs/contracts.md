@@ -18,7 +18,9 @@ plan select | plan create | plan show | plan list | plan amend | plan settle | p
 acceptance create | amend | record | settle | check
 adr create | adr amend | settle | check
 assets-check [--fast] [--strict] [--verbose]
+report init --task <任务名> [--packet <证据包>] [--force]
 report check --path <报告>
+report closeout --path <报告> [--packet <证据包>] [--strict]
 checklist check --path <清单>
 ```
 
@@ -236,7 +238,7 @@ Plan check 额外校验 INDEX 条目的标题、关键符号、状态与 Markdow
 
 零资产但四类安装结构完整的项目检查通过。命令不得从 Git diff、提交信息或任务文本推断必须创建资产。
 
-`report check --path <报告>` 校验收尾记录的五项字段：改动路径、验证命令、退出结果、验证层级（验收层）、未覆盖项。通过返回 `status=passed`，缺项返回 1 与 `missing` 标签；文件不存在返回 `report_missing`（退出码 2）。它只校验格式，不判断证据真伪；验证层级枚举见受管入口。
+`report init --task <任务名> [--packet <证据包>] [--force]` 预填 `.docs-harness/reports/<YYYY-MM-DD>-<任务名>.md` 收尾骨架（自动读取 `git status --short -uall` 改动路径与可选运行态证据包摘要/视觉审查结论/未覆盖项，默认拒绝覆盖）；未补齐实际验证命令与退出码的骨架仍会被 `report check` 拒绝。`report check --path <报告>` 校验收尾记录的五项字段：改动路径、验证命令、退出结果、验证层级（验收层）、未覆盖项；通过返回 `status=passed`，缺项返回 1 与 `missing` 标签，文件不存在返回 `report_missing`（退出码 2）。`report closeout --path <报告> [--packet <证据包>] [--strict]` 在单次调用中串联执行 `report check`、可选 `runtime check`、`assets-check`（默认 `--fast`，传 `--strict` 切严格）与 `git status` 快照并返回聚合结果，把常规 3–4 轮收尾检查压为 1 轮。
 
 `checklist check --path <清单>` 按双模式校验 `.docs-harness/tasks/<任务>.md`：含 `docs/plans/*.json|md` 引用的清单进入 `plan_linked` 模式，仅校验 `plan_ref` 与 `- [ ]` 进度勾选项（不复述方案）；无 Plan 引用的清单进入 `standalone` 模式，校验改动文件与符号、禁碰边界与脏文件、已知陷阱、验收命令与层级及 `- [ ]` 进度勾选项。缺项返回 1 与 `missing`，文件不存在返回 `checklist_missing`（退出码 2）。
 

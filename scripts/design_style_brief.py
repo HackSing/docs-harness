@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -173,6 +174,48 @@ _MAX_SCAN_DEPTH = 4
 _MAX_SCANNED_FILES = 400
 _MAX_DETECTED_TOKENS = 8
 
+_CAPTURE_IGNORED_DIRS = _IGNORED_DIRS - {"tests", "test", "__tests__"}
+_CAPTURE_ROOT_CONFIGS = (
+    "playwright.config.ts", "playwright.config.js", "playwright.config.mjs",
+    "cypress.config.ts", "cypress.config.js", "wdio.conf.ts", "wdio.conf.js",
+)
+_CAPTURE_DIR_NAMES = ("test", "tests", "__tests__", "e2e", "integration_test", "scripts", "tools")
+_CAPTURE_SUBPROJECT_DIRS = ("app", "client", "frontend", "web", "desktop", "renderer", "mobile", "ui")
+_CAPTURE_EXTS = frozenset({".dart", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".sh", ".ps1", ".swift", ".kt"})
+_STRONG_CAPTURE_HELPER_STEMS = (
+    "runtime_capture", "capture_runtime", "screenshot_helper", "capture_helper",
+    "capture_evidence", "visual_capture", "golden_helper", "snapshot_helper",
+    "screenshot",
+)
+_WEAK_CAPTURE_HELPER_STEMS = ("capture", "snapshot")
+_WEAK_CAPTURE_CONTENT_HINTS = (
+    ".png", "screenshot", "toimage", "capturepage", "golden", "viewport",
+    "playwright", "puppeteer", "imagegrab", "webview",
+)
+_CAPTURE_CALL_PATTERNS = (
+    "toImage(", "page.screenshot(", "takeScreenshot(", "matchesGoldenFile(",
+    "save_screenshot(", "capturePng(", "captureWidget(", "captureRuntime",
+)
+_ENV_VAR_PATTERNS = (
+    re.compile(r"Platform\.environment\[['\"]([A-Z][A-Z0-9_]{2,})['\"]\]"),
+    re.compile(r"(?:String|bool)\.fromEnvironment\(\s*['\"]([A-Z][A-Z0-9_]{2,})['\"]"),
+    re.compile(r"process\.env\.([A-Z][A-Z0-9_]{2,})\b"),
+    re.compile(r"process\.env\[['\"]([A-Z][A-Z0-9_]{2,})['\"]\]"),
+    re.compile(r"os\.(?:environ\.get|getenv)\(\s*['\"]([A-Z][A-Z0-9_]{2,})['\"]"),
+    re.compile(r"os\.environ\[['\"]([A-Z][A-Z0-9_]{2,})['\"]\]"),
+)
+_CAPTURE_ENV_HINTS = (
+    "CAPTURE", "SCREENSHOT", "SNAPSHOT", "GOLDEN", "VISUAL", "EVIDENCE",
+    "PLAYWRIGHT", "HEADLESS", "RUNTIME_UI",
+)
+_HARNESS_OWN_SCRIPTS = frozenset({
+    "harness.py", "image_probe.py", "runtime_check.py", "runtime_init.py",
+    "design_style_brief.py", "visual_review.py",
+})
+_MAX_CAPTURE_SCAN_DEPTH, _MAX_CAPTURE_SCAN_FILES = 4, 400
+_MAX_CAPTURE_HELPERS, _MAX_CAPTURE_EXAMPLES, _MAX_CAPTURE_ENV_VARS = 4, 2, 6
+_CAPTURE_READ_BYTES = 24576
+
 
 def frontend_design_brief_relpath(task: str) -> str:
     return f"{DESIGN_BRIEF_DIR}/{task}-frontend-design-brief.md"
@@ -272,6 +315,169 @@ def discover_design_token_files(target: Path) -> list[str]:
     return ordered
 
 
+def _is_test_filename(name: str) -> bool:
+    stem = Path(name.lower()).stem
+    return stem.endswith(("_test", ".test", ".spec", "_spec")) or stem.startswith("test_")
+
+
+def _capture_scan_roots(target: Path) -> list[Path]:
+    bases = [target, *(target / sub for sub in _CAPTURE_SUBPROJECT_DIRS)]
+    pkg_dir = target / "packages"
+    if pkg_dir.is_dir() and not pkg_dir.is_symlink():
+        try:
+            bases.extend(sorted(pkg_dir.iterdir(), key=lambda p: p.name.lower())[:12])
+        except OSError:
+            pass
+    roots: list[Path] = []
+    seen: set[Path] = set()
+    for base in bases:
+        if not base.is_dir() or base.is_symlink():
+            continue
+        for name in _CAPTURE_DIR_NAMES:
+            cand = base / name
+            if cand.is_dir() and not cand.is_symlink():
+                resolved = cand.resolve()
+                if resolved not in seen:
+                    seen.add(resolved)
+                    roots.append(cand)
+    return roots
+
+
+def _walk_capture_files(target: Path) -> list[Path]:
+    found: list[Path] = []
+    budget = _MAX_CAPTURE_SCAN_FILES
+    for root in _capture_scan_roots(target):
+        stack: list[tuple[Path, int]] = [(root, 0)]
+        while stack and budget > 0:
+            current, depth = stack.pop()
+            try:
+                entries = sorted(current.iterdir(), key=lambda p: p.name.lower())
+            except OSError:
+                continue
+            for entry in entries:
+                if entry.name in _CAPTURE_IGNORED_DIRS or entry.is_symlink():
+                    continue
+                if entry.is_dir():
+                    if depth < _MAX_CAPTURE_SCAN_DEPTH:
+                        stack.append((entry, depth + 1))
+                    continue
+                budget -= 1
+                if budget <= 0:
+                    break
+                if entry.suffix.lower() in _CAPTURE_EXTS:
+                    found.append(entry)
+    return found
+
+
+def _read_text_head(path: Path) -> str:
+    try:
+        return path.read_bytes()[:_CAPTURE_READ_BYTES].decode("utf-8", errors="ignore")
+    except OSError:
+        return ""
+
+
+def _extract_capture_env_vars(text: str) -> list[str]:
+    hits: list[str] = []
+    for pattern in _ENV_VAR_PATTERNS:
+        for match in pattern.findall(text):
+            if any(hint in match for hint in _CAPTURE_ENV_HINTS) and match not in hits:
+                hits.append(match)
+    return hits
+
+
+def _select_capture_examples(
+    target: Path, test_files: list[Path], helper_files: list[Path],
+) -> tuple[list[str], list[str]]:
+    helper_needles = [
+        needle
+        for p in helper_files if p.name not in _CAPTURE_ROOT_CONFIGS
+        for needle in (p.name, p.stem if len(p.stem) >= 6 else p.name)
+    ]
+    ranked: list[tuple[int, int, str, list[str]]] = []
+    for path in test_files:
+        text = _read_text_head(path)
+        if not text:
+            continue
+        refs_helper = any(needle in text for needle in helper_needles)
+        if not (refs_helper or any(marker in text for marker in _CAPTURE_CALL_PATTERNS)):
+            continue
+        env_vars = _extract_capture_env_vars(text)
+        priority = (0 if refs_helper else 2) + (0 if env_vars else 1)
+        rel = path.relative_to(target).as_posix()
+        ranked.append((priority, len(rel), rel, env_vars))
+    examples: list[str] = []
+    collected_envs: list[str] = []
+    for _, _, rel, env_vars in sorted(ranked):
+        if rel not in examples and len(examples) < _MAX_CAPTURE_EXAMPLES:
+            examples.append(rel)
+        for var in env_vars:
+            if var not in collected_envs and len(collected_envs) < _MAX_CAPTURE_ENV_VARS:
+                collected_envs.append(var)
+    return (examples, collected_envs)
+
+
+def discover_capture_setup(target: Path) -> dict[str, list[str]]:
+    """有界探测项目既有离屏截图底座、参考测试样例与截图触发环境变量。"""
+    target = Path(target).resolve()
+    helper_ranked: list[tuple[int, int, str, Path]] = [
+        (0, len(cfg), cfg, target / cfg)
+        for cfg in _CAPTURE_ROOT_CONFIGS
+        if (target / cfg).is_file() and not (target / cfg).is_symlink()
+    ]
+    test_files: list[Path] = []
+    for entry in _walk_capture_files(target):
+        rel = entry.relative_to(target).as_posix()
+        if rel.startswith("scripts/") and entry.name in _HARNESS_OWN_SCRIPTS:
+            continue
+        if _is_test_filename(entry.name):
+            test_files.append(entry)
+            continue
+        stem = entry.stem.lower()
+        if any(token in stem for token in _STRONG_CAPTURE_HELPER_STEMS):
+            helper_ranked.append((0, len(rel), rel, entry))
+        elif any(token in stem for token in _WEAK_CAPTURE_HELPER_STEMS):
+            head_lower = _read_text_head(entry).lower()
+            if any(hint in head_lower for hint in _WEAK_CAPTURE_CONTENT_HINTS):
+                helper_ranked.append((1, len(rel), rel, entry))
+    helpers, helper_paths = [], []
+    for _, _, rel, path in sorted(helper_ranked, key=lambda item: (item[0], item[1], item[2])):
+        if rel not in helpers and len(helpers) < _MAX_CAPTURE_HELPERS:
+            helpers.append(rel)
+            helper_paths.append(path)
+    examples, env_vars = _select_capture_examples(target, test_files, helper_paths)
+    for path in helper_paths:
+        for var in _extract_capture_env_vars(_read_text_head(path)):
+            if var not in env_vars and len(env_vars) < _MAX_CAPTURE_ENV_VARS:
+                env_vars.append(var)
+    return {"helpers": helpers, "examples": examples, "env_vars": env_vars}
+
+
+def format_capture_guidance_lines(capture_setup: dict[str, list[str]] | None) -> list[str]:
+    setup = capture_setup or {}
+    helpers = setup.get("helpers") or []
+    examples = setup.get("examples") or []
+    env_vars = setup.get("env_vars") or []
+    if not (helpers or examples or env_vars):
+        return [
+            "- **项目截图底座状态**：未探测到既有离屏截图工具；请采用后台无头测试/渲染方式落盘截图，"
+            "并在编写测试前将目标页面、依赖接口与数据模型一轮并行读齐。",
+        ]
+    lines = [
+        "- **本项目既有离屏截图底座与样例（已自动探测，写截图用例前须与被测页面的接口、数据模型一轮并行读齐，勿逐个翻找）**：",
+    ]
+    if helpers:
+        lines.append("  - 截图工具/配置：" + "、".join(f"`{item}`" for item in helpers))
+    if examples:
+        lines.append("  - 已有截图样例：" + "、".join(f"`{item}`" for item in examples))
+    if env_vars:
+        lines.append(
+            "  - 已识别截图开关环境变量："
+            + "、".join(f"`{var}`" for var in env_vars)
+            + "（直接复用既有触发约定，不另造冲突开关）"
+        )
+    return lines
+
+
 def format_token_guidance_lines(token_files: list[str], *, for_reviewer: bool) -> list[str]:
     if token_files:
         header = (
@@ -329,7 +535,7 @@ def _build_delivery_checklist(
     closeout_line = (
         f"4. **完工截图、0.3 秒体检与同源盲审**：后台隐藏窗口/无头模拟器截取至少 2 个不同视口真图后，先运行 `python3 scripts/harness.py runtime inspect --target . --image {evidence_dir}/<图1> --image {evidence_dir}/<图2> --json` 获取确定性像素体检摘要，再贴入 `{visual_prompt_ref}` 委派轻量快速档只读子智能体（禁写像素脚本）执行「产品视觉总监」盲审，写入 `{packet_ref}` 的 `ui.visual_review`。"
         if visual_prompt_ref
-        else f"4. **完工后台截图自查**：在后台截取真实渲染图放入 `{evidence_dir}/`，先跑 `runtime inspect` 确认非空白/尺寸匹配，对照本简报核对视觉对齐与纯用户文案后完成 `{packet_ref}` 校验。"
+        else f"4. **完工后台截图自查与轻量收尾**：在后台截取真实渲染图放入 `{evidence_dir}/`，先跑 `runtime inspect` 确认非空白/尺寸匹配；C 级本地 `{packet_ref}` 每项写 1 句精炼事实即可（不把千字审查长文塞回本地临时包），最后用 `report init` + `report closeout --packet {packet_ref}` 一键完成收尾总检。"
     )
     return [
         "## 四、前端交付四步执行清单",
@@ -349,11 +555,13 @@ def build_frontend_design_brief(
     token_files: list[str],
     packet_ref: str,
     visual_prompt_ref: str | None,
+    capture_setup: dict[str, list[str]] | None = None,
 ) -> str:
     profile = VISUAL_STYLE_PROFILES[style_id]
     dna_lines = [f"- {line}。" for line in profile.design_dna]
     ban_lines = [f"- {line}。" for line in profile.anti_patterns]
     token_lines = format_token_guidance_lines(token_files, for_reviewer=False)
+    capture_lines = [] if is_visual_asset_style(style_id) else format_capture_guidance_lines(capture_setup)
     checklist = _build_delivery_checklist(
         task=task, style_id=style_id, packet_ref=packet_ref, visual_prompt_ref=visual_prompt_ref,
     )
@@ -380,6 +588,7 @@ def build_frontend_design_brief(
         "## 三、当前项目设计 Token 与组件复用约束",
         "",
         *token_lines,
+        *capture_lines,
         "",
         *checklist,
         "",

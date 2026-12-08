@@ -64,14 +64,17 @@ trigger: always_on
 2. **Keep `run_checks` lean**:
    - Always use default `outputMode: "compact"` for tests, builds, typechecks, and linters; use `"full"` only when passing stdout is explicitly required, and pre-filter verbose output inside the command (e.g., `--stat`, `Select-Object -First`).
    - Batch >=2 independent shell checks into one `run_checks` call instead of emitting multiple `run_command` calls in the same turn.
+   - Never run two commands sharing a global SDK/build lock concurrently inside `run_checks` (e.g. `flutter analyze` + `flutter test`, or parallel `cargo`/`gradle` invocations); chain them in one command or set `concurrency: 1`.
 
 3. **Do not abandon `apply_edits` in long sessions**:
    - Keep using `apply_edits` (with `bestEffort: true` for >=3 files) for >=2 hunks or >=2 files even in long (>150k) sessions.
    - On a normal target-mismatch error, fix the hunk using the returned line/context hint and retry `apply_edits`; fall back to built-in `edit_file` only on MCP argument serialization corruption.
 
-4. **Outline before reading large files & guard long-context sessions**:
-   - For unfamiliar files >300 lines, call `quick_outline` first before ranged `read_file` calls.
-   - In >150k-token sessions, briefly suggest `/compact` or a fresh session before handling new screenshots or starting a new task phase.
+4. **Read short files whole, batch dependencies upfront, & guard long sessions**:
+   - For short/medium files (<=300 lines), read the whole file in one `read_file` call instead of manually slicing into 120-line chunks; for unfamiliar files >300 lines, call `quick_outline` first before ranged `read_file` calls.
+   - Before writing tests or new modules, list all needed reference files upfront (capture/test helper, target interface, domain models/types, existing mock/test) and read them in one parallel `read_file` batch instead of peeling one file per turn.
+   - In >150k-token sessions, briefly suggest `/compact` or a fresh session before handling new screenshots or starting a new task phase, and do not re-read screenshots already delegated to a visual-review subagent.
+   - At task closeout, batch necessary doc/packet/report edits in one `apply_edits` turn (or seed via `report init`) and run a single `report closeout` command instead of chaining 3–4 separate check turns.
 """
 
 _UNMANAGED_SEED_NORMALIZED = AGY_FAST_LOCAL_RULE_CONTENT.replace(
