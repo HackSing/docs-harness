@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.46.2 - 2026-12-08
+
+- **防治标 Stop Hook 补齐“口语提问 + AI 端出待拍板改动方案”触发盲区**：升级 `scripts/plan_root_cause_hook.py`——新增 `_is_decision_proposal_reply`（同时要求包含编号多选项 `1.`/`2.`、拍板/推荐决策引导与具体改动主张，并排除已完成改动汇报），在用户仅用口语提问（未带“方案/怎么修”等硬关键词）但 AI 读过源码、未改代码且直接端出待拍板改动方案时自动拦截 1 轮做最小治本反证，同时保持纯耗时分析/流程图解释/单句是非问句零误伤放行。
+- **回归测试同步**：新增独立测试文件 `tests/test_plan_root_cause_hook.py`（保持 `tests/test_host_hooks.py` 600 行体量红线零膨胀），覆盖口语提问+待拍板方案正例与只读编号分析/单句是非问句反例。
+- **下游升级说明**：在任意项目运行 `python3 <docs-harness>/scripts/harness.py project upgrade --target <project> --apply`，即可刷新受管 `scripts/plan_root_cause_hook.py`、`AGENTS.md` 至 `2.46.2` 并自动同步本机 `~/.docs-harness/hooks/plan_root_cause_hook.py`；存量资产零迁移完全兼容。
+
 ## 2.46.1 - 2026-12-08
 
 - **原型防反复整写与主上下文隔离（根因支点一）**：升级 `scripts/host_rules.py`（`docs-harness-output-rules.md`）与 `scripts/agent_prompt.md`（同步 `AGENTS.md` 与 `docs/output-format-ladder.md` 逐字快照）——明确已有项目改版出第 1 版原型前须先对齐现有真实 UI 结构（避免画通用皮整版推倒）；已有原型二次精修一律局部补丁修改、严禁整文件覆写；已派只读 UI 规格调研子智能体时先等回传再落原型不抢跑；超大型多屏原型优先委派独立子智能体落盘，主会话只审路径与摘要，避免将十几万 tokens HTML 源码灌进主对话历史触发高频自动压缩。

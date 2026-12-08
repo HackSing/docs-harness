@@ -85,6 +85,17 @@ PROPOSAL_REPLY_RE = re.compile(
     r"改动点|改动路径|落地方案|根因|治本|implementation\s+plan|proposed\s+fix)",
     re.IGNORECASE,
 )
+PROPOSAL_ACTION_RE = re.compile(
+    r"(建议.{0,8}(补|改|加|删|拆|迁|写|落|更|调)|写进|落位|补进|改动|重构|"
+    r"新增.{0,8}(规则|字段|接口|模块|开关))",
+    re.IGNORECASE,
+)
+DECISION_SIGNAL_RE = re.compile(
+    r"(拍板|请选择|你定|你来定|选哪|怎么落|（推荐）|\(推荐\)|\brecommended\b)",
+    re.IGNORECASE,
+)
+OPTION_ONE_RE = re.compile(r"(?m)^\s*1[\.、\)]\s+")
+OPTION_TWO_RE = re.compile(r"(?m)^\s*2[\.、\)]\s+")
 ALREADY_EDITED_REPLY_RE = re.compile(
     r"(已完成修改|已修改以下|已更新文件|已提交|退出码\s*[:：]?\s*0|tests?\s+passed)",
     re.IGNORECASE,
@@ -141,6 +152,16 @@ def _is_plan_path(path_str: str) -> bool:
 
 def _is_non_code_draft_path(path_str: str) -> bool:
     return bool(path_str and NON_CODE_DRAFT_PATH_RE.search(path_str))
+
+
+def _is_decision_proposal_reply(reply: str) -> bool:
+    """识别 AI 在口语提问后主动端出“带编号拍板选项的具体改动方案”。"""
+    if not reply or ALREADY_EDITED_REPLY_RE.search(reply):
+        return False
+    has_numbered_choices = bool(OPTION_ONE_RE.search(reply) and OPTION_TWO_RE.search(reply))
+    if not (has_numbered_choices and DECISION_SIGNAL_RE.search(reply)):
+        return False
+    return bool(PROPOSAL_REPLY_RE.search(reply) or PROPOSAL_ACTION_RE.search(reply))
 
 
 def _is_non_plan_feedback_artifact(path_str: str, meta: dict[str, Any]) -> bool:
@@ -420,10 +441,12 @@ def evaluate_stop(
             should_trigger = bool(
                 PLAN_INTENT_RE.search(user_text)
                 or (BUG_INVESTIGATION_RE.search(user_text) and PROPOSAL_REPLY_RE.search(final_reply))
+                or _is_decision_proposal_reply(final_reply)
             )
     elif len(final_reply) >= MIN_CHAT_PLAN_CHARS:
         should_trigger = bool(
-            PROPOSAL_REPLY_RE.search(final_reply) and not ALREADY_EDITED_REPLY_RE.search(final_reply)
+            (PROPOSAL_REPLY_RE.search(final_reply) or _is_decision_proposal_reply(final_reply))
+            and not ALREADY_EDITED_REPLY_RE.search(final_reply)
         )
 
     if not should_trigger:
