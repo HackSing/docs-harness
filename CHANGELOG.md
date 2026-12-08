@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.46.1 - 2026-12-08
+
+- **原型防反复整写与主上下文隔离（根因支点一）**：升级 `scripts/host_rules.py`（`docs-harness-output-rules.md`）与 `scripts/agent_prompt.md`（同步 `AGENTS.md` 与 `docs/output-format-ladder.md` 逐字快照）——明确已有项目改版出第 1 版原型前须先对齐现有真实 UI 结构（避免画通用皮整版推倒）；已有原型二次精修一律局部补丁修改、严禁整文件覆写；已派只读 UI 规格调研子智能体时先等回传再落原型不抢跑；超大型多屏原型优先委派独立子智能体落盘，主会话只审路径与摘要，避免将十几万 tokens HTML 源码灌进主对话历史触发高频自动压缩。
+- **并行子智能体防冷启动与防跨路撞锁（根因支点二）**：升级 `scripts/host_rules.py`（`docs-harness-antigravity-subagents.md` 新增「并行子智能体防冷启动与防撞锁铁律」）与 `scripts/agent_prompt.md`（工作流第 5 条，受管块 CRLF `17,933 B <= 18,000 B`）——同波并发实施前主会话将刚落地的公共底座路径、公开类/方法签名与关键契约摘要直接嵌入任务书，杜绝 N 路子智能体重复冷启动摸底；明确并发子智能体只做白名单编码与无锁单文件轻查，禁止各路并发跑共享全局锁的测试/构建（如多路同时 `flutter analyze`/`flutter test`/`gradle`/`cargo`），联调与集成测试统一收口回主会话一次跑；同波按体量均衡拆分防单兵长尾拖尾。
+- **回归测试同步**：扩展 `tests/test_host_hooks.py`、`tests/test_agent_prompt_format.py` 与 `tests/test_agent_prompt_verification.py` 守卫上述两条核心红线与受管入口 18 KB 预算。
+- **下游升级说明**：在任意项目运行 `python3 <docs-harness>/scripts/harness.py project upgrade --target <project> --apply`，即可刷新受管 `AGENTS.md` 与脚本至 `2.46.1`，并在 Antigravity 环境自动刷新 `~/.gemini/config/rules/docs-harness-antigravity-subagents.md` 与 `docs-harness-output-rules.md`；存量资产零迁移完全兼容。
+
 ## 2.46.0 - 2026-12-08
 
 - **全任务两步收尾引擎（`report init` + `report closeout`）**：升级 `scripts/report_check.py`、`scripts/harness.py`、`scripts/cli_support.py`、`scripts/agent_prompt.md` 与 `scripts/runtime_init.py`——新增 `python3 scripts/harness.py report init --target . --task <task> [--packet <packet>] [--force]`（0.2 秒自动读取 `git status` 改动路径与可选运行态证据包摘要/视觉审查结论/未覆盖项生成 5 项标准收尾骨架，未补齐命令与退出码仍被 `report check` 严格拒绝）及 `python3 scripts/harness.py report closeout --target . --path <report> [--packet <packet>] [--strict] --json`（单次调用串联 `report check` + 可选 `runtime check` + `assets-check` + `git status` 快照），将各类有改动任务的收尾检查从 3–4 轮压为 1 轮。

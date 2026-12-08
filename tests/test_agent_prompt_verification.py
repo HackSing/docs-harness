@@ -77,7 +77,14 @@ class BackgroundVerificationPromptTest(unittest.TestCase):
     def test_frontend_prototype_and_visual_director_rule_present(self) -> None:
         prompt_text = PROMPT_PATH.read_text(encoding="utf-8")
         agents_text = AGENTS_PATH.read_text(encoding="utf-8")
-        for phrase in ("前端原型与视觉审查", "-prototype.html", "产品视觉总监", "ui.visual_review"):
+        for phrase in (
+            "前端原型与视觉审查",
+            "-prototype.html",
+            "产品视觉总监",
+            "ui.visual_review",
+            "公共接口摘要",
+            "共享锁构建/测试收口回主会话",
+        ):
             self.assertIn(phrase, prompt_text)
             self.assertIn(phrase, agents_text)
 

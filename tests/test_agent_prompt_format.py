@@ -115,6 +115,9 @@ class FormatLadderTest(unittest.TestCase):
         self.assertIn("图后最多补 3 条图里放不下的前提、边界或证据，不写步骤清单，不逐节点复述。", text)
         self.assertIn("有全幅/侧栏预览面板", text)
         self.assertIn("禁挤入窄聊天流", text)
+        self.assertIn("改造先对齐真 UI", text)
+        self.assertIn("精修走局部补丁禁整写", text)
+        self.assertIn("大原型宜子智能体落盘防爆上下文", text)
         self.assertIn(".docs-harness/views/<任务>-prototype.html", text)
         self.assertIn("无全幅面板", text)
 
