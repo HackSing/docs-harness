@@ -26,6 +26,9 @@ HOOK_ENTRY_ID = "plan-root-cause-challenge"
 HOOK_SCRIPT_NAME = "plan_root_cause_hook.py"
 HOOK_MARKER_TOKENS = (HOOK_ENTRY_ID, HOOK_SCRIPT_NAME, "plan_root_cause_stop_hook.py")
 HOOK_TIMEOUT_SECONDS = 10
+CONTEXT_HOOK_ENTRY_ID = "docs-harness-context-budget"
+CONTEXT_HOOK_SCRIPT_NAME = "context_budget_hook.py"
+CONTEXT_HOOK_TIMEOUT_SECONDS = 5
 HOME_OVERRIDE_ENV = "DOCS_HARNESS_HOST_HOME"
 
 HOST_IDS = ("antigravity", "claude-code", "codex", "qoder", "zcode", "deepseek-harness")
@@ -64,16 +67,25 @@ def canonical_hook_script_path(home: Path) -> Path:
     return home / ".docs-harness" / "hooks" / HOOK_SCRIPT_NAME
 
 
-def _hook_command_parts(script_path: Path, *, is_windows: bool | None = None) -> tuple[str, list[str]]:
+def canonical_context_hook_script_path(home: Path) -> Path:
+    return home / ".docs-harness" / "hooks" / CONTEXT_HOOK_SCRIPT_NAME
+
+
+def _hook_command_parts(
+    script_path: Path, *, is_windows: bool | None = None, no_site: bool = False,
+) -> tuple[str, list[str]]:
     win = (os.name == "nt") if is_windows is None else is_windows
     target = script_path.as_posix()
+    prefix = ["-S"] if no_site else []
     if win:
-        return ("python", ["-X", "utf8", target])
-    return ("python3", [target])
+        return ("python", [*prefix, "-X", "utf8", target])
+    return ("python3", [*prefix, target])
 
 
-def _hook_command_string(script_path: Path, *, is_windows: bool | None = None) -> str:
-    exe, args = _hook_command_parts(script_path, is_windows=is_windows)
+def _hook_command_string(
+    script_path: Path, *, is_windows: bool | None = None, no_site: bool = False,
+) -> str:
+    exe, args = _hook_command_parts(script_path, is_windows=is_windows, no_site=no_site)
     quoted = [f'"{arg}"' if " " in arg else arg for arg in args]
     return " ".join([exe, *quoted])
 
@@ -204,11 +216,13 @@ def is_host_configured(host: str, home: Path) -> bool:
     return False
 
 
-def _ensure_hook_script(source_root: Path, home: Path) -> tuple[Path, bool]:
-    source_script = source_root / "scripts" / HOOK_SCRIPT_NAME
+def _ensure_hook_script(
+    source_root: Path, home: Path, script_name: str = HOOK_SCRIPT_NAME,
+) -> tuple[Path, bool]:
+    source_script = source_root / "scripts" / script_name
     if not source_script.is_file():
         raise HostHookError(f"来源包缺少钩子脚本：{source_script}", code="host_hook_source_missing")
-    dest = canonical_hook_script_path(home)
+    dest = home / ".docs-harness" / "hooks" / script_name
     source_bytes = source_script.read_bytes()
     if dest.is_file() and dest.read_bytes() == source_bytes:
         return (dest, False)
@@ -229,16 +243,26 @@ def _merge_stop_list(existing: Any, entry: dict[str, Any]) -> tuple[list[Any], b
     return (items, True)
 
 
-def _write_antigravity_config(home: Path, cmd: str) -> tuple[list[str], list[str]]:
+def _write_antigravity_config(
+    home: Path, cmd: str | None = None, context_cmd: str | None = None,
+) -> tuple[list[str], list[str]]:
     path = home / ".gemini" / "config" / "hooks.json"
     data = _read_json_object(path, strict=True)
-    desired = {
-        "enabled": True,
-        "Stop": [{"type": "command", "command": cmd, "timeout": HOOK_TIMEOUT_SECONDS}],
-    }
-    if data.get(HOOK_ENTRY_ID) == desired:
+    modified = False
+    if cmd:
+        desired_stop = {"enabled": True, "Stop": [{"type": "command", "command": cmd, "timeout": HOOK_TIMEOUT_SECONDS}]}
+        if data.get(HOOK_ENTRY_ID) != desired_stop:
+            data[HOOK_ENTRY_ID] = desired_stop
+            modified = True
+    if context_cmd:
+        existing_ctx = data.get(CONTEXT_HOOK_ENTRY_ID)
+        if not (isinstance(existing_ctx, dict) and existing_ctx.get("enabled") is False):
+            desired_ctx = {"enabled": True, "PreInvocation": [{"type": "command", "command": context_cmd, "timeout": CONTEXT_HOOK_TIMEOUT_SECONDS}]}
+            if existing_ctx != desired_ctx:
+                data[CONTEXT_HOOK_ENTRY_ID] = desired_ctx
+                modified = True
+    if not modified:
         return ([str(path)], [])
-    data[HOOK_ENTRY_ID] = desired
     atomic_write_json(path, data)
     return ([str(path)], [str(path)])
 
@@ -365,8 +389,13 @@ def install_host_hook(
     home = resolve_home_dir(home_dir, environ)
     script_path, script_changed = _ensure_hook_script(source_root, home)
     cmd = _hook_command_string(script_path, is_windows=is_windows)
+    extra_changed: list[str] = []
     if host == "antigravity":
-        cfg_paths, cfg_changed = _write_antigravity_config(home, cmd)
+        ctx_script, ctx_changed = _ensure_hook_script(source_root, home, CONTEXT_HOOK_SCRIPT_NAME)
+        if ctx_changed:
+            extra_changed.append(str(ctx_script))
+        ctx_cmd = _hook_command_string(ctx_script, is_windows=is_windows, no_site=True)
+        cfg_paths, cfg_changed = _write_antigravity_config(home, cmd, ctx_cmd)
     elif host == "claude-code":
         cfg_paths, cfg_changed = _write_claude_family_config(_host_config_paths(host, home), cmd, include_matcher=False)
     elif host == "codex":
@@ -383,7 +412,7 @@ def install_host_hook(
     plugins = {"agy_fast": plugin_res} if host == "antigravity" else {}
     changed = (
         ([str(script_path)] if script_changed else [])
-        + cfg_changed + rules_changed + list(plugin_res.get("changed", []))
+        + extra_changed + cfg_changed + rules_changed + list(plugin_res.get("changed", []))
     )
     return {
         "status": "configured", "scope": "user", "host": host, "label": HOST_LABELS[host],
@@ -411,8 +440,10 @@ def inspect_host_hooks(
     if "antigravity" in configured or "antigravity" in detected or selected_host == "antigravity" or active == "antigravity":
         result["plugins"] = inspect_host_plugins("antigravity", home)
     if selected_host in HOST_IDS:
+        extra_scripts = [str(canonical_context_hook_script_path(home))] if selected_host == "antigravity" else []
         result["planned_files"] = [
             str(canonical_hook_script_path(home)),
+            *extra_scripts,
             *(str(p) for p in _host_config_paths(selected_host, home)),
             *(str(p) for p in planned_host_rule_paths(selected_host, home, is_windows=is_windows)),
             *(str(p) for p in planned_host_plugin_paths(selected_host, home)),
@@ -460,73 +491,48 @@ def prompt_host_selection(
 
 def add_host_argument(project_parser: Any) -> None:
     """为 project 子命令注册 --host 参数。"""
-    project_parser.add_argument(
-        "--host",
-        choices=HOST_CHOICES,
-        help="init/upgrade 时为用户级宿主环境配置防治标 Stop Hook（传 skip 跳过）",
-    )
+    project_parser.add_argument("--host", choices=HOST_CHOICES, help="init/upgrade 时为用户级宿主环境配置防治标 Stop Hook（传 skip 跳过）")
 
 
 def reconcile_project_host_hook(
-    args: Any,
-    target: Path,
-    source_root: Path,
-    *,
-    apply: bool,
-    interactive: bool,
-    error_type: type[Exception],
+    args: Any, target: Path, source_root: Path, *, apply: bool, interactive: bool, error_type: type[Exception],
 ) -> dict[str, Any]:
     """project init/upgrade 入口包装：将 HostHookError 映射为控制器错误类型。"""
     try:
         return reconcile_host_hook(
-            action=args.action,
-            target=target,
-            source_root=source_root,
-            apply=apply,
-            selected_host=getattr(args, "host", None),
-            as_json=bool(getattr(args, "json", False)),
-            interactive=interactive,
+            action=args.action, target=target, source_root=source_root, apply=apply,
+            selected_host=getattr(args, "host", None), as_json=bool(getattr(args, "json", False)), interactive=interactive,
         )
     except HostHookError as exc:
         raise error_type(str(exc), code=exc.code) from exc
 
 
 def _install_and_refresh(
-    host: str, source_root: Path, *,
-    home_dir: Path | None, environ: Mapping[str, str] | None, is_windows: bool | None,
-    plugin_runner: Callable[..., Any] | None = None,
-    plugin_which: Callable[[str], str | None] | None = None,
+    host: str, source_root: Path, *, home_dir: Path | None, environ: Mapping[str, str] | None,
+    is_windows: bool | None, plugin_runner: Callable[..., Any] | None = None, plugin_which: Callable[[str], str | None] | None = None,
 ) -> dict[str, Any]:
     installed = install_host_hook(
         host, source_root, home_dir=home_dir, environ=environ, is_windows=is_windows,
         plugin_runner=plugin_runner, plugin_which=plugin_which,
     )
-    refreshed = inspect_host_hooks(
-        home_dir=home_dir, environ=environ, selected_host=host, is_windows=is_windows,
-    )
+    refreshed = inspect_host_hooks(home_dir=home_dir, environ=environ, selected_host=host, is_windows=is_windows)
     return {**refreshed, **installed}
 
 
 def _refresh_configured_hosts(
-    source_root: Path, home: Path, configured_hosts: list[str], *,
-    environ: Mapping[str, str] | None, is_windows: bool | None,
-    plugin_runner: Callable[..., Any] | None = None,
-    plugin_which: Callable[[str], str | None] | None = None,
+    source_root: Path, home: Path, configured_hosts: list[str], *, environ: Mapping[str, str] | None,
+    is_windows: bool | None, plugin_runner: Callable[..., Any] | None = None, plugin_which: Callable[[str], str | None] | None = None,
 ) -> tuple[bool, list[str], list[str], dict[str, Any], list[str]]:
-    script_updated = False
-    if canonical_hook_script_path(home).is_file():
-        _, script_updated = _ensure_hook_script(source_root, home)
-    rules_updated: list[str] = []
-    plugins_updated: list[str] = []
-    plugin_results: dict[str, Any] = {}
-    plugin_notes: list[str] = []
+    script_updated = _ensure_hook_script(source_root, home)[1] if canonical_hook_script_path(home).is_file() else False
+    rules_updated, plugins_updated, plugin_results, plugin_notes = [], [], {}, []
     for configured_host in configured_hosts:
-        _, changed_rules = install_host_rules(configured_host, home, is_windows=is_windows)
-        rules_updated.extend(changed_rules)
+        rules_updated.extend(install_host_rules(configured_host, home, is_windows=is_windows)[1])
         if configured_host == "antigravity":
-            res = ensure_host_plugins(
-                configured_host, home, environ=environ, runner=plugin_runner, which=plugin_which,
-            )
+            ctx_script, ctx_changed = _ensure_hook_script(source_root, home, CONTEXT_HOOK_SCRIPT_NAME)
+            ctx_cmd = _hook_command_string(ctx_script, is_windows=is_windows, no_site=True)
+            _, cfg_changed = _write_antigravity_config(home, None, ctx_cmd)
+            script_updated = script_updated or ctx_changed or bool(cfg_changed)
+            res = ensure_host_plugins(configured_host, home, environ=environ, runner=plugin_runner, which=plugin_which)
             plugin_results["agy_fast"] = res
             plugins_updated.extend(res.get("changed", []))
             plugin_notes.extend(res.get("notes", []))
@@ -534,18 +540,13 @@ def _refresh_configured_hosts(
 
 
 def reconcile_host_hook(
-    *, action: str, target: Path, source_root: Path, apply: bool,
-    selected_host: str | None, as_json: bool, interactive: bool,
-    home_dir: Path | None = None, environ: Mapping[str, str] | None = None,
-    is_windows: bool | None = None, input_fn: Callable[[str], str] = input,
-    output_fn: Callable[[str], Any] = print,
-    plugin_runner: Callable[..., Any] | None = None,
-    plugin_which: Callable[[str], str | None] | None = None,
+    *, action: str, target: Path, source_root: Path, apply: bool, selected_host: str | None,
+    as_json: bool, interactive: bool, home_dir: Path | None = None, environ: Mapping[str, str] | None = None,
+    is_windows: bool | None = None, input_fn: Callable[[str], str] = input, output_fn: Callable[[str], Any] = print,
+    plugin_runner: Callable[..., Any] | None = None, plugin_which: Callable[[str], str | None] | None = None,
 ) -> dict[str, Any]:
     """协调 project init/upgrade 中的宿主 Stop Hook、受管全局规则与配套插件同步。"""
-    info = inspect_host_hooks(
-        home_dir=home_dir, environ=environ, selected_host=selected_host, is_windows=is_windows,
-    )
+    info = inspect_host_hooks(home_dir=home_dir, environ=environ, selected_host=selected_host, is_windows=is_windows)
     if not apply:
         return info
     if selected_host == "skip":
@@ -568,9 +569,7 @@ def reconcile_host_hook(
             updated["notes"] = plugin_notes
         return updated
     if interactive and not as_json:
-        chosen = prompt_host_selection(
-            info["detected_hosts"], info["active_host_hint"], input_fn=input_fn, output_fn=output_fn,
-        )
+        chosen = prompt_host_selection(info["detected_hosts"], info["active_host_hint"], input_fn=input_fn, output_fn=output_fn)
         if chosen == "skip":
             return {**info, "status": "skipped", "selected_host": "skip"}
         return _install_and_refresh(
@@ -582,7 +581,6 @@ def reconcile_host_hook(
         **info, "status": "needs_host_selection",
         "next_action": (
             "未检测到当前环境的防治标 Stop Hook。请让用户选择当前宿主环境，再运行："
-            f"python3 scripts/harness.py project {action} --target \"{target}\" --apply "
-            f"--host <{choices_str}> --json"
+            f"python3 scripts/harness.py project {action} --target \"{target}\" --apply --host <{choices_str}> --json"
         ),
     }

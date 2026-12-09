@@ -168,6 +168,8 @@ class ReportCheckTest(HarnessTestBase):
         self.assertEqual(ok["failed_checks"], [])
         self.assertEqual(ok["checks"]["report"]["status"], "passed")
         self.assertEqual(ok["checks"]["assets"]["status"], "passed")
+        self.assertIsInstance(ok["checks"]["assets"]["related_warnings"], list)
+        self.assertIsInstance(ok["checks"]["assets"]["warnings_preview"], list)
         self.assertTrue(any("src/demo.py" in line for line in ok["git_status"]))
 
         # 缺失必填字段的报告在 closeout 中汇总为 failed
@@ -214,6 +216,39 @@ class ReportCheckTest(HarnessTestBase):
             expected=2,
         )
         self.assertEqual(bad_flag["code"], "unsupported_flag")
+
+    def test_report_closeout_filters_related_warnings_and_excludes_unrelated(self) -> None:
+        self._init_git_and_harness()
+        (self.project / "src").mkdir(exist_ok=True)
+        (self.project / "src/alpha.py").write_text("A = 1\n", encoding="utf-8")
+        report_rel = self.write_report(
+            "## 改动路径\n- `src/alpha.py`\n\n## 验证命令与退出码\n"
+            "- `python -m unittest` -> 退出码 0\n\n## 验证层级\n- focused_test\n\n## 未覆盖项\n- 无\n",
+            "2026-12-09-alpha-task.md",
+        )
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from report_check import run_closeout_check  # noqa: E402
+
+        fake_warnings = [
+            "WARN: Structure: src/alpha.py 超过 600 行",
+            "WARN: docs/plans/alpha-task.json: 关联 Acceptance 已全部结项，Plan 仍未 settle",
+            "WARN: docs/plans/legacy-unrelated.json: 冻结超过 90 天仍未 settle",
+            "WARN: Structure: src/other_old_module.py 超过 600 行",
+        ]
+        res = run_closeout_check(
+            self.project,
+            self.project / report_rel,
+            assets_checker=lambda _t, _f, _s: {
+                "status": "passed",
+                "failures": [],
+                "warnings": fake_warnings,
+                "warning_summary": {"total": len(fake_warnings), "actionable": len(fake_warnings)},
+                "summary": "assets-check passed：违规 0 条、警告 4 条",
+            },
+        )
+        assets = res["checks"]["assets"]
+        self.assertEqual(assets["related_warnings"], fake_warnings[:2])
+        self.assertEqual(len(assets["warnings_preview"]), 4)
 
 
 if __name__ == "__main__":

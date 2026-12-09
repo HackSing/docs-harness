@@ -141,7 +141,7 @@ from plan_selection import (
     validate_selection,
 )
 
-VERSION = "2.46.2"
+VERSION = "2.46.3"
 CONFIG_SCHEMA = "docs-harness/project-config/v13"
 KNOWN_LEGACY_CONFIG_SCHEMAS = {
     f"docs-harness/project-config/v{version}" for version in range(1, 13)
@@ -212,6 +212,7 @@ MANAGED_MODULE_RELATIVE_FILES = (
     "host_plugins.py",
     "host_rules.py",
     "plan_root_cause_hook.py",
+    "context_budget_hook.py",
     "agent_prompt.md",
 )
 PLAN_DOCS_RELATIVE = "docs/plans"

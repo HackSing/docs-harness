@@ -61,20 +61,22 @@ trigger: always_on
    - For broad/exploratory searches, use `outputMode: "files_with_matches"` (or `"count"`) first, then run targeted `content` queries scoped with narrow `path`, `glob`, or `fileType` and `maxResults` `10-25`.
    - Do not pack multiple unfiltered `content` queries into one `batch_search` call.
 
-2. **Keep `run_checks` lean**:
+2. **Keep `run_checks` lean & break hang/debug loops**:
    - Always use default `outputMode: "compact"` for tests, builds, typechecks, and linters; use `"full"` only when passing stdout is explicitly required, and pre-filter verbose output inside the command (e.g., `--stat`, `Select-Object -First`).
    - Batch >=2 independent shell checks into one `run_checks` call instead of emitting multiple `run_command` calls in the same turn.
    - Never run two commands sharing a global SDK/build lock concurrently inside `run_checks` (e.g. `flutter analyze` + `flutter test`, or parallel `cargo`/`gradle` invocations); chain them in one command or set `concurrency: 1`.
+   - For newly merged async/UI widget test suites, verify one suite at a time with a short test timeout before bundling; after 2 consecutive failures on the same case, stop serial print-edit-rerun probing and read the full async chain (state owner, controller/page, and test harness/fakes) in one batch.
 
-3. **Do not abandon `apply_edits` in long sessions**:
+3. **Do not abandon `apply_edits` & never race edits against verification**:
    - Keep using `apply_edits` (with `bestEffort: true` for >=3 files) for >=2 hunks or >=2 files even in long (>150k) sessions.
    - On a normal target-mismatch error, fix the hunk using the returned line/context hint and retry `apply_edits`; fall back to built-in `edit_file` only on MCP argument serialization corruption.
+   - **Never emit a file edit (`edit_file`/`write_file`/`apply_edits`) and a dependent `run_command`/`run_checks` verification in the same turn** (same-turn calls run concurrently, so failed edits still launch stale tests in the background); use `apply_edits(verify=...)` for single-command verify-after-write, or run verification in the next turn.
 
 4. **Read short files whole, batch dependencies upfront, & guard long sessions**:
    - For short/medium files (<=300 lines), read the whole file in one `read_file` call instead of manually slicing into 120-line chunks; for unfamiliar files >300 lines, call `quick_outline` first before ranged `read_file` calls.
    - Before writing tests or new modules, list all needed reference files upfront (capture/test helper, target interface, domain models/types, existing mock/test) and read them in one parallel `read_file` batch instead of peeling one file per turn.
-   - In >150k-token sessions, briefly suggest `/compact` or a fresh session before handling new screenshots or starting a new task phase, and do not re-read screenshots already delegated to a visual-review subagent.
-   - At task closeout, batch necessary doc/packet/report edits in one `apply_edits` turn (or seed via `report init`) and run a single `report closeout` command instead of chaining 3–4 separate check turns.
+   - At major phase transitions (prototype finalized -> plan, implementation -> closeout) or after >150k/200k context notices, briefly suggest `/compact` or a fresh session before handling new screenshots or starting the next phase, and do not re-read screenshots already delegated to a visual-review subagent.
+   - At task closeout, batch necessary doc/packet/report edits in one `apply_edits` turn (or seed via `report init`) and run a single `report closeout` command (which already returns `related_warnings`) instead of chaining extra `assets-check` or PowerShell JSON pipes.
 """
 
 _UNMANAGED_SEED_NORMALIZED = AGY_FAST_LOCAL_RULE_CONTENT.replace(

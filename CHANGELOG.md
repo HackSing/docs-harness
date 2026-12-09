@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.46.3 - 2026-12-09
+
+- **收尾总检直出本任务相关警告（`related_warnings`）**：升级 `scripts/report_check.py`——`report closeout` 复用单次 `git status` 改动路径、报告/证据包与任务名直接过滤 `assets-check` 全量警告，在 `checks.assets` 返回 `related_warnings` 与 `warnings_preview`，消除收尾后二次跑 `assets-check` 或在 Windows PowerShell 手拼管道过滤触发挂起/UTF-8 BOM 报错的问题。
+- **视觉总监二审/三审增量复核下沉至正文铁律**：升级 `scripts/visual_review.py`——在分割线以下的 `_PROMPT_IRON_RULES` 增补第 4 条增量复核条款，明确同会话后续复审仅重读改动图、未改动图直接沿用上轮结论。
+- **Antigravity 轻量上下文水位 `PreInvocation` 钩子**：新增受管模块 `scripts/context_budget_hook.py` 并接入 `scripts/host_hooks.py`、`scripts/harness.py`、`package.json` 与 `dsh-plugin/scripts/verify-package.mjs`——仅在主会话每轮用户输入首呼（`invocationNum == 0` 且跳过子智能体）时读取日志末尾 256 KB 实测 Token，首次跨越 `200k` / `350k` 时通过 `metadata.user_markdown` 以空 `systemMessage`（0 Token 注入、0 破坏缓存）向用户渲染 1 行 `/compact` 建议，压缩回落至 `120k` 以下自动重置，并尊重用户显式 `"enabled": false` 开关。
+- **受管宿主规则与 `agy-fast` 个人优化规则同步强化（0 占用 18 KB `AGENTS.md` 预算）**：升级 `scripts/host_plugins.py`（严禁改文件与跑依赖验证同轮并发、新合入异步/UI 测试先单套短超时跑通且同用例连败 2 轮停盲插打印转通读全链路、收尾直读 `related_warnings`）与 `scripts/host_rules.py`（多屏/多轮交互原型默认委派可复用「交互原型工程师」子智能体落盘与精修；并行子智能体接口速查单补齐测试夹具与模拟服务构造签名、多文件旧回归对齐按文件分组并行拆路并附精确失败行号）。
+- **文档契约与测试同步**：更新 `docs/CODEMAP.md`、`docs/contracts.md`、`tests/harness_test_base.py`、`tests/test_report_check.py`、`tests/test_runtime_init.py`、`tests/test_host_plugins.py`，新增独立回归测试 `tests/test_context_budget_hook.py`（保持 `tests/test_host_hooks.py` 600 行零膨胀）。
+- **下游升级说明**：在任意项目运行 `python3 <docs-harness>/scripts/harness.py project upgrade --target <project> --apply`，即可刷新受管脚本与 `AGENTS.md` 至 `2.46.3`，并在 Antigravity 环境自动补齐 `~/.docs-harness/hooks/context_budget_hook.py`、`~/.gemini/config/hooks.json` 的 `PreInvocation` 配置与最新受管规则；存量资产零迁移完全兼容。
+
 ## 2.46.2 - 2026-12-08
 
 - **防治标 Stop Hook 补齐“口语提问 + AI 端出待拍板改动方案”触发盲区**：升级 `scripts/plan_root_cause_hook.py`——新增 `_is_decision_proposal_reply`（同时要求包含编号多选项 `1.`/`2.`、拍板/推荐决策引导与具体改动主张，并排除已完成改动汇报），在用户仅用口语提问（未带“方案/怎么修”等硬关键词）但 AI 读过源码、未改代码且直接端出待拍板改动方案时自动拦截 1 轮做最小治本反证，同时保持纯耗时分析/流程图解释/单句是非问句零误伤放行。

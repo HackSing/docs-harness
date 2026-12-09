@@ -56,8 +56,13 @@ class RuntimeInitAndMobileUiTest(HarnessTestBase):
             "token_compliance",
             "hierarchy",
             "responsive",
+            "二审/三审增量复核铁律",
+            "仅重读本轮明确列出的已修改截图",
         ):
             self.assertIn(needle, prompt_text)
+        # 确认增量复核条款位于分割线之下（实际发送给视觉总监的正文内）
+        body_after_sep = prompt_text.split("---", 1)[1]
+        self.assertIn("仅重读本轮明确列出的已修改截图", body_after_sep)
 
         dup = self.run_cli(
             "runtime", "init",

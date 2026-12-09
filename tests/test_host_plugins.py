@@ -123,6 +123,9 @@ class HostPluginsFlowTest(unittest.TestCase):
         self.assertIn("read the whole file in one `read_file` call", AGY_FAST_LOCAL_RULE_CONTENT)
         self.assertIn("one parallel `read_file` batch", AGY_FAST_LOCAL_RULE_CONTENT)
         self.assertIn("global SDK/build lock", AGY_FAST_LOCAL_RULE_CONTENT)
+        self.assertIn("Never emit a file edit", AGY_FAST_LOCAL_RULE_CONTENT)
+        self.assertIn("stop serial print-edit-rerun probing", AGY_FAST_LOCAL_RULE_CONTENT)
+        self.assertIn("related_warnings", AGY_FAST_LOCAL_RULE_CONTENT)
         self.assertEqual(len(calls), 2)
 
         # 二次运行：已安装不再克隆、后台更新锁已生效、规则最新，零变更

@@ -10,10 +10,16 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
+from asset_checks import preview_warnings
 from managed_assets import atomic_write_text
 
 REPORTS_DIR_RELATIVE = ".docs-harness/reports"
 _TASK_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_GENERIC_WARNING_STEMS = frozenset({
+    "readme", "index", "packet", "changelog", "agents", "claude",
+    "config", "version", "todo", "skill", "package",
+})
+_DATE_PREFIX_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-")
 
 REQUIRED_FIELDS = ("path", "command", "exit", "layer", "uncovered")
 FIELD_LABELS = {
@@ -190,6 +196,61 @@ def init_report_skeleton(
     }
 
 
+def _related_warning_needles(
+    changed_files: list[str],
+    *,
+    report_ref: str,
+    packet_ref: str | None,
+) -> list[str]:
+    needles: list[str] = []
+
+    def _add(token: str) -> None:
+        cleaned = token.strip().replace("\\", "/").lower()
+        if cleaned and cleaned not in needles:
+            needles.append(cleaned)
+
+    for rel in changed_files:
+        norm = rel.replace("\\", "/")
+        _add(norm)
+        if norm.startswith("docs/"):
+            stem = Path(norm).stem.lower()
+            if len(stem) >= 5 and stem not in _GENERIC_WARNING_STEMS:
+                _add(stem)
+    if packet_ref:
+        norm_pkt = packet_ref.replace("\\", "/")
+        _add(norm_pkt)
+        parent = Path(norm_pkt).parent.as_posix()
+        if parent and parent != ".":
+            _add(parent)
+            task_name = Path(norm_pkt).parent.name.lower()
+            if len(task_name) >= 5 and task_name not in _GENERIC_WARNING_STEMS:
+                _add(task_name)
+    report_stem = _DATE_PREFIX_RE.sub("", Path(report_ref).stem).lower()
+    if len(report_stem) >= 5 and report_stem not in _GENERIC_WARNING_STEMS:
+        _add(report_stem)
+    return needles
+
+
+def _filter_related_warnings(
+    warnings: list[str],
+    changed_files: list[str],
+    *,
+    report_ref: str,
+    packet_ref: str | None,
+) -> list[str]:
+    if not warnings:
+        return []
+    needles = _related_warning_needles(changed_files, report_ref=report_ref, packet_ref=packet_ref)
+    if not needles:
+        return []
+    matched: list[str] = []
+    for item in warnings:
+        lowered = item.replace("\\", "/").lower()
+        if any(needle in lowered for needle in needles):
+            matched.append(item)
+    return matched
+
+
 def run_closeout_check(
     target: Path,
     report_path: Path,
@@ -205,6 +266,8 @@ def run_closeout_check(
         raise FileNotFoundError(f"收尾报告不存在：{report_path}")
     report_res = check_report(report_path)
     report_ref = report_path.relative_to(target).as_posix() if report_path.is_relative_to(target) else str(report_path)
+    git_status = _git_status_lines(target)
+    changed_files = _extract_changed_paths(git_status)
     checks: dict[str, Any] = {"report": report_res}
     failed: list[str] = []
     if report_res.get("status") != "passed":
@@ -222,10 +285,15 @@ def run_closeout_check(
             failed.append("runtime")
     if assets_checker is not None:
         assets_res = assets_checker(target, not strict, strict)
+        all_warnings = [item for item in assets_res.get("warnings", []) if isinstance(item, str)]
         checks["assets"] = {
             "status": assets_res.get("status"),
             "failures": assets_res.get("failures", []),
             "warning_summary": assets_res.get("warning_summary"),
+            "related_warnings": _filter_related_warnings(
+                all_warnings, changed_files, report_ref=report_ref, packet_ref=packet_ref,
+            ),
+            "warnings_preview": preview_warnings(all_warnings),
             "summary": assets_res.get("summary"),
         }
         if assets_res.get("status") != "passed":
@@ -237,7 +305,7 @@ def run_closeout_check(
         "strict": bool(strict),
         "failed_checks": failed,
         "checks": checks,
-        "git_status": _git_status_lines(target),
+        "git_status": git_status,
     }
     if failed:
         payload["next_action"] = f"修复 failed_checks（{', '.join(failed)}）中的失败项后重跑 report closeout"

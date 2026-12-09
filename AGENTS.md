@@ -1,7 +1,7 @@
 # AGENTS.md
 
 <!-- docs-harness:managed-entry:start -->
-## Docs Harness 2.46.2：默认直跑，能力按需
+## Docs Harness 2.46.3：默认直跑，能力按需
 
 - 普通问答、只读检查、代码修改、构建测试直接执行，不走 Harness 流程、不建控制状态（仍按工作流第 5 条拆分委派）；用户要求“不使用 Harness”时严禁暗中恢复。
 - 先查当前源码与符号；仅缺少项目事实时跑 knowledge query，不得全量加载 docs/。
