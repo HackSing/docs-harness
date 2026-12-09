@@ -26,8 +26,9 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 | avatanel | 2.46.3 | `ac79a2a` | 本机干净 `master` 拉新后原地升级，push `master`，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
 | antiwave | 2.46.3 | `0310f1e` | 基于 `origin/main` 的临时 worktree 升级并推送（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN；本机工作区亦已无冲突刷入 2.46.4 受管文件，保留未提交业务改动未动） |
 | opc-skills | 2.46.3 | `fd9fca72` | 基于 `origin/main` 的临时 worktree 升级并推送（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN；本机工作区已将 1 个未推业务提交变基至 2.46.4 并保留 3 项未提交业务改动未动） |
+| memware | 2.46.3 | `ceaf459` | 同日新接入后基于 `origin/main` 的临时 worktree 顺手升级并推送（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN）；本机主克隆已快进同步至 `ceaf459`，工作区进行中的业务与计划改动原样保留未动 |
 
-七个维护中项目的远端与本机工作区均已升级至 2.46.4（`zbuddy-desktop` GitHub 与 `codeup` 均已推送 `f422a93b`），未干扰任何进行中的本地业务改动；本机用户级防治标 Stop Hook（`~/.docs-harness/hooks/plan_root_cause_hook.py`）亦已同步刷新至 2.46.4。
+八个维护中项目的远端与本机工作区均已升级至 2.46.4（`zbuddy-desktop` GitHub 与 `codeup` 均已推送 `f422a93b`），未干扰任何进行中的本地业务改动；本机用户级防治标 Stop Hook（`~/.docs-harness/hooks/plan_root_cause_hook.py`）亦已同步刷新至 2.46.4。
 
 ### 2026-12-09 批量升级（2.46.3）
 
