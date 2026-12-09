@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.46.4 - 2026-12-09
+
+- **防治标 Stop Hook 消除三类非方案误触发**：升级 `scripts/plan_root_cause_hook.py`——① 新增 `_is_completed_delivery_reply` 作为文本猜测分支前置门禁，统一识别已完成交付与 Docs Harness 标准四段式收尾汇报（`结果` + `要你定`/`你没要求的改动`/`局限`），避免通过 CLI/脚本完成任务后的收尾汇报被误判为待审方案初稿；② 新增 `_has_proposal_content` 并在用户意图分支强制要求正文确实提出方案，避免问句顺带出现「方案」但 AI 仅做纯解释时误拦；③ 升级 `_is_decision_proposal_reply`，通过 `_iter_numbered_choice_windows` 将决策引导词限制在连续编号选项块的局部窗口内、通过 `_strip_quoted_mentions` 剥离行内代码与直角引号中的元语言举例，并移除易误伤事实描述的裸名词「改动」及死常量 `OPTION_ONE_RE`/`OPTION_TWO_RE`。
+- **回归测试同步**：扩展 `tests/test_plan_root_cause_hook.py`，新增 CLI 完成后的四段式收尾汇报（含提问带「方案」字样）与编号原因解释引用触发词两条回归用例。
+- **下游升级说明**：在任意项目运行 `python3 <docs-harness>/scripts/harness.py project upgrade --target <project> --apply`，即可刷新受管 `scripts/plan_root_cause_hook.py`、`AGENTS.md` 至 `2.46.4` 并自动同步本机 `~/.docs-harness/hooks/plan_root_cause_hook.py`；存量资产零迁移完全兼容。
+
 ## 2.46.3 - 2026-12-09
 
 - **收尾总检直出本任务相关警告（`related_warnings`）**：升级 `scripts/report_check.py`——`report closeout` 复用单次 `git status` 改动路径、报告/证据包与任务名直接过滤 `assets-check` 全量警告，在 `checks.assets` 返回 `related_warnings` 与 `warnings_preview`，消除收尾后二次跑 `assets-check` 或在 Windows PowerShell 手拼管道过滤触发挂起/UTF-8 BOM 报错的问题。

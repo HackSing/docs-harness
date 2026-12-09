@@ -86,7 +86,7 @@ PROPOSAL_REPLY_RE = re.compile(
     re.IGNORECASE,
 )
 PROPOSAL_ACTION_RE = re.compile(
-    r"(建议.{0,8}(补|改|加|删|拆|迁|写|落|更|调)|写进|落位|补进|改动|重构|"
+    r"(建议.{0,8}(补|改|加|删|拆|迁|写|落|更|调)|写进|落位|补进|重构|"
     r"新增.{0,8}(规则|字段|接口|模块|开关))",
     re.IGNORECASE,
 )
@@ -94,11 +94,18 @@ DECISION_SIGNAL_RE = re.compile(
     r"(拍板|请选择|你定|你来定|选哪|怎么落|（推荐）|\(推荐\)|\brecommended\b)",
     re.IGNORECASE,
 )
-OPTION_ONE_RE = re.compile(r"(?m)^\s*1[\.、\)]\s+")
-OPTION_TWO_RE = re.compile(r"(?m)^\s*2[\.、\)]\s+")
+OPTION_ITEM_RE = re.compile(r"^\s*(\d+)[\.、\)]\s+")
+SECTION_HEADING_RE = re.compile(r"^\s*#{1,4}\s+")
+QUOTED_MENTION_RE = re.compile(r"`[^`\n]+`|「[^」\n]+」|『[^』\n]+』")
 ALREADY_EDITED_REPLY_RE = re.compile(
-    r"(已完成修改|已修改以下|已更新文件|已提交|退出码\s*[:：]?\s*0|tests?\s+passed)",
+    r"(已完成修改|已修改以下|已更新文件|已提交|已全部完成|均已完成|退出码\s*[:：]?\s*0|tests?\s+passed)",
     re.IGNORECASE,
+)
+CLOSEOUT_RESULT_HEADING_RE = re.compile(
+    r"(?m)^\s*(?:#{1,4}\s*|\*\*)结果(?:\*\*)?\s*[:：]?\s*$"
+)
+CLOSEOUT_OTHER_HEADING_RE = re.compile(
+    r"(?m)^\s*(?:#{1,4}\s*|\*\*)(?:要你定|你没要求的改动|局限)(?:\*\*)?\s*[:：]?\s*$"
 )
 PLAN_PATH_RE = re.compile(
     r"(^|[\\/])("
@@ -154,14 +161,75 @@ def _is_non_code_draft_path(path_str: str) -> bool:
     return bool(path_str and NON_CODE_DRAFT_PATH_RE.search(path_str))
 
 
+def _strip_quoted_mentions(text: str) -> str:
+    """移除行内代码与直角引号里的元语言举例，避免解释规则时自触发。"""
+    return QUOTED_MENTION_RE.sub("", text)
+
+
+def _is_completed_delivery_reply(reply: str) -> bool:
+    """识别已完成交付的回复或 Docs Harness 标准四段式收尾汇报。"""
+    if not reply:
+        return False
+    if ALREADY_EDITED_REPLY_RE.search(reply):
+        return True
+    return bool(CLOSEOUT_RESULT_HEADING_RE.search(reply) and CLOSEOUT_OTHER_HEADING_RE.search(reply))
+
+
+def _iter_numbered_choice_windows(reply: str) -> list[str]:
+    """提取所有包含连续编号项（含 1 与 2）的局部选项块及其前导引导行。"""
+    lines = reply.splitlines()
+    windows: list[str] = []
+    idx = 0
+    while idx < len(lines):
+        match = OPTION_ITEM_RE.match(lines[idx])
+        if not match or match.group(1) != "1":
+            idx += 1
+            continue
+        lead_lines: list[str] = []
+        back = idx - 1
+        while back >= 0 and len(lead_lines) < 2:
+            if lines[back].strip():
+                lead_lines.append(lines[back])
+                if SECTION_HEADING_RE.match(lines[back]):
+                    break
+            back -= 1
+        lead_lines.reverse()
+
+        block_lines = [lines[idx]]
+        saw_two = False
+        end = idx + 1
+        while end < len(lines):
+            line = lines[end]
+            if SECTION_HEADING_RE.match(line):
+                break
+            next_match = OPTION_ITEM_RE.match(line)
+            if next_match:
+                if next_match.group(1) == "1" and saw_two:
+                    break
+                if next_match.group(1) == "2":
+                    saw_two = True
+            block_lines.append(line)
+            end += 1
+        if saw_two:
+            windows.append("\n".join(lead_lines + block_lines))
+        idx = end
+    return windows
+
+
+def _has_proposal_content(reply: str) -> bool:
+    """判断回复正文（排除元语言引用后）是否实际提出了修改/修复方案。"""
+    cleaned = _strip_quoted_mentions(reply)
+    return bool(PROPOSAL_REPLY_RE.search(cleaned) or PROPOSAL_ACTION_RE.search(cleaned))
+
+
 def _is_decision_proposal_reply(reply: str) -> bool:
     """识别 AI 在口语提问后主动端出“带编号拍板选项的具体改动方案”。"""
-    if not reply or ALREADY_EDITED_REPLY_RE.search(reply):
+    if not reply or _is_completed_delivery_reply(reply) or not _has_proposal_content(reply):
         return False
-    has_numbered_choices = bool(OPTION_ONE_RE.search(reply) and OPTION_TWO_RE.search(reply))
-    if not (has_numbered_choices and DECISION_SIGNAL_RE.search(reply)):
-        return False
-    return bool(PROPOSAL_REPLY_RE.search(reply) or PROPOSAL_ACTION_RE.search(reply))
+    return any(
+        DECISION_SIGNAL_RE.search(_strip_quoted_mentions(window))
+        for window in _iter_numbered_choice_windows(reply)
+    )
 
 
 def _is_non_plan_feedback_artifact(path_str: str, meta: dict[str, Any]) -> bool:
@@ -436,17 +504,20 @@ def evaluate_stop(
     should_trigger = False
     if state["created_plan"]:
         should_trigger = True
+    elif _is_completed_delivery_reply(final_reply):
+        should_trigger = False
     elif entries:
         if state["inspected_code"] and len(final_reply) >= MIN_CHAT_PLAN_CHARS and user_text:
+            cleaned_reply = _strip_quoted_mentions(final_reply)
             should_trigger = bool(
-                PLAN_INTENT_RE.search(user_text)
-                or (BUG_INVESTIGATION_RE.search(user_text) and PROPOSAL_REPLY_RE.search(final_reply))
+                (PLAN_INTENT_RE.search(user_text) and _has_proposal_content(final_reply))
+                or (BUG_INVESTIGATION_RE.search(user_text) and PROPOSAL_REPLY_RE.search(cleaned_reply))
                 or _is_decision_proposal_reply(final_reply)
             )
     elif len(final_reply) >= MIN_CHAT_PLAN_CHARS:
+        cleaned_reply = _strip_quoted_mentions(final_reply)
         should_trigger = bool(
-            (PROPOSAL_REPLY_RE.search(final_reply) or _is_decision_proposal_reply(final_reply))
-            and not ALREADY_EDITED_REPLY_RE.search(final_reply)
+            PROPOSAL_REPLY_RE.search(cleaned_reply) or _is_decision_proposal_reply(final_reply)
         )
 
     if not should_trigger:
