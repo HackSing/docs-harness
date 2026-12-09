@@ -14,6 +14,20 @@ docs-harness 发版后需要同步升级的下游项目。本文只记项目名�
 | memware-cloud | `HackSing/memware-cloud` | 2026-11-22 以 2.36.0 接入 main（`d79efbb`）。Next.js + Cloudflare 项目，CI 不跑 harness 检查，只靠本机 pre-commit。接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 | antiwave | `HackSing/antiwave` | 2026-11-22 以 2.36.0 接入 main（`40d3358`），在临时 worktree 中完成。本机克隆目录名曾为 `aiwavetop`（当前本机已有 `d:\Project\antiwave`），接入时补了 .gitignore 的 __pycache__/ 与 *.pyc |
 
+### 2026-12-09 批量升级（2.46.4）
+
+| 项目 | 升级前 | 新提交 | 结果 |
+|---|---|---|---|
+| ai_study | 2.46.3 | `068ad5e` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| memware-cloud | 2.46.3 | `4621b03` | 本机干净 `main` 拉新后原地升级，pushed，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 0 WARN） |
+| zbuddy-desktop | 2.46.3 | `f422a93b` | 本机干净 `main` 拉新后原地升级，GitHub 与 `codeup` 均已推送且哈希一致，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 11 WARN） |
+| zbuddy-mobile | 2.46.3 | `99d44442` | 本机干净 `main` 拉新后原地升级，pushed（仅 GitHub `main`），`project check` passed/in_head（`red=0, yellow=1` 既有 TODO 格式；`assets-check --fast` 24 WARN） |
+| avatanel | 2.46.3 | `ac79a2a` | 本机干净 `master` 拉新后原地升级，push `master`，`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN） |
+| antiwave | 2.46.3 | `0310f1e` | 基于 `origin/main` 的临时 worktree 升级并推送（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN；本机工作区亦已无冲突刷入 2.46.4 受管文件，保留未提交业务改动未动） |
+| opc-skills | 2.46.3 | `fd9fca72` | 基于 `origin/main` 的临时 worktree 升级并推送（`main`），`project check` passed/in_head（`red=0, yellow=0`；`assets-check --fast` 2 WARN；本机工作区已将 1 个未推业务提交变基至 2.46.4 并保留 3 项未提交业务改动未动） |
+
+七个维护中项目的远端与本机工作区均已升级至 2.46.4（`zbuddy-desktop` GitHub 与 `codeup` 均已推送 `f422a93b`），未干扰任何进行中的本地业务改动；本机用户级防治标 Stop Hook（`~/.docs-harness/hooks/plan_root_cause_hook.py`）亦已同步刷新至 2.46.4。
+
 ### 2026-12-09 批量升级（2.46.3）
 
 | 项目 | 升级前 | 新提交 | 结果 |
