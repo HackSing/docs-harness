@@ -208,10 +208,12 @@ MANAGED_MODULE_RELATIVE_FILES = (
     "asset_query.py",
     "cli_support.py",
     "host_hooks.py",
+    "host_hook_targets.py",
     "host_plugin_audit.py",
     "host_plugins.py",
     "host_rules.py",
     "plan_root_cause_hook.py",
+    "dsh_root_cause_plugin.mjs",
     "context_budget_hook.py",
     "agent_prompt.md",
 )

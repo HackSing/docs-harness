@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from plan_root_cause_hook import ANTIGRAVITY_CHALLENGE_REASON, evaluate_stop  # noqa: E402
+from plan_root_cause_hook import ANTIGRAVITY_CHALLENGE_REASON, CHALLENGE_REASON, evaluate_stop  # noqa: E402
 
 
 class StopHookDecisionProposalTest(unittest.TestCase):
@@ -144,6 +146,176 @@ class StopHookDecisionProposalTest(unittest.TestCase):
             ),
             {},
         )
+
+    def test_negated_action_phrase_does_not_false_trigger_decision_proposal(self) -> None:
+        negated_reply = (
+            "当前阶段仅做只读盘点，不做任何对外改动，也无需修改现有配置文件，具体清单如下：\n"
+            "1. 已核对三端工作区状态与未提交改动清单。\n"
+            "2. 已确认默认口径与管家职责边界，等你拍板后再决定是否推进后续事项。"
+        )
+        self.assertEqual(
+            self._eval_agy("agy_negated.jsonl", "汇报一下当前状态", negated_reply, "guard_neg.json"),
+            {},
+        )
+
+    def test_orca_bot_session_is_exempt_across_dialects(self) -> None:
+        proposal_reply = (
+            "修复方案：直接调整状态所有者层，清理重复缓存并补充回归测试。"
+            "建议先按两步落地：\n1. （推荐）收口状态真源。\n2. 补齐边界用例，等你拍板。"
+        )
+        tpath = self._write_jsonl("orca_bot.jsonl", [
+            {"type": "USER_INPUT", "content": "<USER_REQUEST>\n帮我出个修复方案\n</USER_REQUEST>"},
+            {"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "read_file", "args": {"Path": '"SOUL.md"'}}]},
+            {"type": "PLANNER_RESPONSE", "content": proposal_reply},
+        ])
+        for payload, fallback in (
+            (
+                {
+                    "hookEventName": "Stop",
+                    "terminationReason": "NO_TOOL_CALL",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                    "cwd": r"C:\Users\freed\.orca\bots\zbuddy",
+                    "transcriptPath": tpath,
+                    "lastUserInput": "帮我出个修复方案",
+                },
+                "",
+            ),
+            (
+                {
+                    "hookEventName": "Stop",
+                    "terminationReason": "NO_TOOL_CALL",
+                    "fullyIdle": True,
+                    "continuationActive": False,
+                    "transcriptPath": tpath,
+                    "lastUserInput": "帮我出个修复方案",
+                },
+                r"C:\Users\freed\.orca\bots\zbuddy",
+            ),
+            (
+                {
+                    "hook_event_name": "Stop",
+                    "session_id": "codex-bot-1",
+                    "stop_hook_active": False,
+                    "cwd": "/Users/dev/.orca/bots/agent-fast",
+                    "last_assistant_message": proposal_reply,
+                },
+                "",
+            ),
+        ):
+            self.assertEqual(
+                evaluate_stop(payload, guard_cache_path=self.tmp_dir / "guard_bot.json", fallback_cwd=fallback),
+                {},
+            )
+
+    def test_orca_antigravity_worker_uses_concise_challenge_without_repeat_prompt(self) -> None:
+        orca_dir = self.tmp_dir / "orca" / "agy-sessions" / "abc123" / "brain" / "conv1"
+        orca_dir.mkdir(parents=True)
+        tpath = orca_dir / "transcript.jsonl"
+        reply = "修复方案：直接修改配对状态机真源，去掉上层假状态与多余定时补偿。" + ("详情说明。" * 40)
+        with tpath.open("w", encoding="utf-8") as handle:
+            for item in (
+                {"type": "USER_INPUT", "content": "<USER_REQUEST>\n帮我给个修复方案\n</USER_REQUEST>"},
+                {"type": "PLANNER_RESPONSE", "tool_calls": [{"name": "read_file", "args": {"Path": '"lib/a.dart"'}}]},
+                {"type": "PLANNER_RESPONSE", "content": reply},
+            ):
+                handle.write(json.dumps(item, ensure_ascii=False) + "\n")
+        res = evaluate_stop(
+            {
+                "hookEventName": "Stop",
+                "terminationReason": "NO_TOOL_CALL",
+                "fullyIdle": True,
+                "continuationActive": False,
+                "cwd": r"D:\Project\zbuddy-desktop",
+                "transcriptPath": str(tpath),
+                "lastUserInput": "帮我给个修复方案",
+            },
+            guard_cache_path=self.tmp_dir / "guard_orca_worker.json",
+        )
+        self.assertEqual(res, {"decision": "continue", "reason": CHALLENGE_REASON})
+        self.assertNotIn("Worked for", res["reason"])
+
+    def test_codex_rollout_transcript_triggers_on_plan_and_skips_after_patch(self) -> None:
+        reply = "修复方案：直接调整底层超时取消链路，不再在上层缓存假状态。" + ("细节步骤。" * 40)
+        plan_path = self._write_jsonl("codex_plan.jsonl", [
+            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "# AGENTS.md instructions\n<INSTRUCTIONS>rules</INSTRUCTIONS>"}]}},
+            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "配对页卡住 15 秒，给个修复方案"}]}},
+            {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "input": "await tools.mcp__agent_fast__batch_search({cwd:'src'})"}},
+            {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": reply}]}},
+        ])
+        hit = evaluate_stop(
+            {
+                "hook_event_name": "Stop",
+                "session_id": "codex-rollout-1",
+                "turn_id": "turn-1",
+                "cwd": r"D:\Project\zbuddy-mobile",
+                "transcript_path": plan_path,
+                "stop_hook_active": False,
+                "last_assistant_message": reply,
+            },
+            guard_cache_path=self.tmp_dir / "guard_codex_plan.json",
+        )
+        self.assertEqual(hit, {"decision": "block", "reason": CHALLENGE_REASON})
+
+        edited_path = self._write_jsonl("codex_edited.jsonl", [
+            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "帮我修一下这个超时问题"}]}},
+            {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "input": "await tools.apply_patch({patch:'...'})"}},
+            {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": reply}]}},
+        ])
+        skip = evaluate_stop(
+            {
+                "hook_event_name": "Stop",
+                "session_id": "codex-rollout-2",
+                "turn_id": "turn-2",
+                "cwd": r"D:\Project\zbuddy-mobile",
+                "transcript_path": edited_path,
+                "stop_hook_active": False,
+                "last_assistant_message": reply,
+            },
+            guard_cache_path=self.tmp_dir / "guard_codex_edit.json",
+        )
+        self.assertEqual(skip, {})
+
+    def test_dsh_native_plugin_steers_once_and_exempts_orca_bot(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        plugin_url = (ROOT / "scripts" / "dsh_root_cause_plugin.mjs").resolve().as_uri()
+        hook_script = str((ROOT / "scripts" / "plan_root_cause_hook.py").resolve())
+        js = (
+            f"import {{ apply }} from {json.dumps(plugin_url)};\n"
+            "let listener;\n"
+            "const ctx = { on: (_ev, fn) => { listener = fn; }, effect: (fn) => fn() };\n"
+            f"apply(ctx, {{ hookScript: {json.dumps(hook_script)}, timeoutMs: 8000 }});\n"
+            "const steered = [];\n"
+            "const baseReply = '修复方案：直接修改状态所有者层，移除上层假状态与多余补丁。' + '说明详情。'.repeat(40);\n"
+            "const makeAgent = (cwd, events) => ({\n"
+            "  session: { header: { id: 'sess-' + Date.now() + '-' + Math.random() + '-' + cwd, cwd }, events },\n"
+            "  steer: (msg) => steered.push({ cwd, msg }),\n"
+            "});\n"
+            "const events = [\n"
+            "  { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '给个修复方案，先别改代码' }] } },\n"
+            "  { type: 'tool/call', data: { name: 'read', arguments: '{\"path\":\"src/a.ts\"}' } },\n"
+            "  { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: baseReply }] } } },\n"
+            "];\n"
+            "await listener({ agent: makeAgent('D:/Project/zbuddy-OW', events), turn: 1 });\n"
+            "events.push({ type: 'user/message', data: { source: { kind: 'plugin', plugin: 'docs-harness-stop-hook' }, content: [{ type: 'text', text: steered[0]?.msg?.content?.[0]?.text || '' }] } });\n"
+            "await listener({ agent: makeAgent('D:/Project/zbuddy-OW', events), turn: 1 });\n"
+            "await listener({ agent: makeAgent('C:/Users/freed/.orca/bots/agent-fast', events.slice(0, 3)), turn: 2 });\n"
+            "console.log(JSON.stringify({ count: steered.length, plugin: steered[0]?.msg?.source?.plugin, text: steered[0]?.msg?.content?.[0]?.text || '' }));\n"
+        )
+        proc = subprocess.run(
+            [node, "--input-type=module", "-e", js],
+            cwd=str(ROOT),
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            check=True,
+        )
+        result = json.loads(proc.stdout.strip())
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["plugin"], "docs-harness-stop-hook")
+        self.assertIn("这是最小的治本方案吗", result["text"])
 
 
 if __name__ == "__main__":

@@ -15,6 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from harness_test_base import HARNESS, HarnessTestBase, ROOT  # noqa: E402
+from host_hook_targets import (  # noqa: E402
+    DSH_PLUGIN_ENTRY_ID,
+    DSH_PLUGIN_REL_NAME,
+    codex_command_hook_hash,
+    dsh_plugin_script_path,
+)
 from host_hooks import (  # noqa: E402
     HOME_OVERRIDE_ENV,
     HOST_IDS,
@@ -91,6 +97,9 @@ class HostHooksConfigTest(unittest.TestCase):
         self.assertTrue(any("hooks = false" in note for note in codex_res["notes"]))
         codex_cfg = json.loads((self.home / ".codex" / "hooks.json").read_text(encoding="utf-8"))
         self.assertEqual(codex_cfg["hooks"]["Stop"][0]["matcher"], "")
+        codex_cmd = codex_cfg["hooks"]["Stop"][0]["hooks"][0]["command"]
+        codex_toml = (self.home / ".codex" / "config.toml").read_text(encoding="utf-8")
+        self.assertIn(codex_command_hook_hash("stop", codex_cmd, timeout=10), codex_toml)
 
         # Qoder 双目录均存在时两处同步写入
         for qdir in (".qoder-cn", ".qoder"):
@@ -102,13 +111,13 @@ class HostHooksConfigTest(unittest.TestCase):
         self.assertIs(zcfg["hooks"]["enabled"], True)
         self.assertEqual(len(zcfg["hooks"]["events"]["Stop"]), 1)
 
-        dsh_hooks = json.loads((self.home / ".dsh" / "hooks.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(dsh_hooks["Stop"]), 1)
+        self.assertTrue(dsh_plugin_script_path(self.home).is_file())
         dsh_patch = (self.home / ".dsh" / "cordis.patch.yml").read_text(encoding="utf-8")
-        self.assertIn("@deepseek-ai/dsh-hooks-claude-code", dsh_patch)
+        self.assertIn(DSH_PLUGIN_ENTRY_ID, dsh_patch)
+        self.assertIn(DSH_PLUGIN_REL_NAME, dsh_patch)
         self.assertNotIn("\n[]\n", dsh_patch)
 
-    def test_dsh_appends_to_existing_yaml_entries_without_overwriting(self) -> None:
+    def test_dsh_appends_to_existing_yaml_and_json_flow_entries_without_overwriting(self) -> None:
         (self.home / ".dsh").mkdir(parents=True)
         (self.home / ".dsh" / "cordis.patch.yml").write_text(
             "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n",
@@ -117,7 +126,46 @@ class HostHooksConfigTest(unittest.TestCase):
         install_host_hook("deepseek-harness", ROOT, home_dir=self.home)
         text = (self.home / ".dsh" / "cordis.patch.yml").read_text(encoding="utf-8")
         self.assertIn("- id: locale", text)
-        self.assertIn("- id: hooks-claude-code", text)
+        self.assertIn(f"- id: {DSH_PLUGIN_ENTRY_ID}", text)
+
+        flow_home = self.home / "flow_home"
+        (flow_home / ".dsh").mkdir(parents=True)
+        flow_patch = flow_home / ".dsh" / "cordis.patch.yml"
+        flow_patch.write_text(
+            '# user patch\n[{"insert":[{"id":"agent-fast-dsh","name":"./agent-fast/dsh-plugin.mjs","config":{"profile":"default"}}]}]\n',
+            encoding="utf-8",
+        )
+        install_host_hook("deepseek-harness", ROOT, home_dir=flow_home)
+        lines = [ln for ln in flow_patch.read_text(encoding="utf-8").splitlines() if not ln.strip().startswith("#")]
+        parsed = json.loads("\n".join(lines))
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["insert"][0]["id"], "agent-fast-dsh")
+        self.assertEqual(parsed[1]["insert"][0]["id"], DSH_PLUGIN_ENTRY_ID)
+        self.assertEqual(parsed[1]["insert"][0]["name"], DSH_PLUGIN_REL_NAME)
+
+    def test_codex_trust_hash_matches_reference_and_preserves_existing_stop_hooks(self) -> None:
+        self.assertEqual(
+            codex_command_hook_hash("stop", "C:/Users/freed/.orca/agent-hooks/codex-hook.cmd", timeout=10),
+            "sha256:1b1f3c365da38c73ce585dd23098593a4cb1d5e1a642f13e1f2c581ca8623ce8",
+        )
+        (self.home / ".codex").mkdir(parents=True)
+        (self.home / ".codex" / "hooks.json").write_text(
+            json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "orca-stop.cmd", "timeout": 10}]}]}}),
+            encoding="utf-8",
+        )
+        (self.home / ".codex" / "config.toml").write_text(
+            "[mcp_servers.agent-fast]\ncommand = \"node\"\n",
+            encoding="utf-8",
+        )
+        res = install_host_hook("codex", ROOT, home_dir=self.home, is_windows=True)
+        self.assertEqual(res["status"], "configured")
+        hooks_data = json.loads((self.home / ".codex" / "hooks.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(hooks_data["hooks"]["Stop"]), 2)
+        self.assertEqual(hooks_data["hooks"]["Stop"][0]["hooks"][0]["command"], "orca-stop.cmd")
+        toml_text = (self.home / ".codex" / "config.toml").read_text(encoding="utf-8")
+        self.assertIn("[mcp_servers.agent-fast]", toml_text)
+        self.assertIn(":stop:1:0']", toml_text)
+        self.assertEqual(install_host_hook("codex", ROOT, home_dir=self.home, is_windows=True)["changed"], [])
 
     def test_corrupted_host_json_raises_without_overwriting(self) -> None:
         cfg = self.home / ".claude" / "settings.json"

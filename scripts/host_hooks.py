@@ -18,6 +18,13 @@ import shutil
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from host_hook_targets import (
+    dsh_plugin_script_path,
+    ensure_dsh_plugin_script,
+    is_dsh_native_configured,
+    patch_dsh_cordis_file,
+    sync_codex_hook_trust,
+)
 from host_plugins import ensure_host_plugins, inspect_host_plugins, planned_host_plugin_paths
 from host_rules import install_host_rules, planned_host_rule_paths
 from managed_assets import atomic_write_json, atomic_write_text
@@ -133,13 +140,13 @@ def _host_config_paths(host: str, home: Path) -> list[Path]:
     if host == "claude-code":
         return [home / ".claude" / "settings.json"]
     if host == "codex":
-        return [home / ".codex" / "hooks.json"]
+        return [home / ".codex" / "hooks.json", home / ".codex" / "config.toml"]
     if host == "qoder":
         return _qoder_config_paths(home)
     if host == "zcode":
         return [home / ".zcode" / "cli" / "config.json"]
     if host == "deepseek-harness":
-        return [home / ".dsh" / "hooks.json", home / ".dsh" / "cordis.patch.yml"]
+        return [dsh_plugin_script_path(home), home / ".dsh" / "cordis.patch.yml"]
     raise HostHookError(f"不支持的宿主环境：{host}", code="invalid_host")
 
 
@@ -183,6 +190,8 @@ def _is_antigravity_configured(home: Path) -> bool:
 
 
 def _is_dsh_configured(home: Path) -> bool:
+    if is_dsh_native_configured(home):
+        return True
     hooks_data = _read_json_object(home / ".dsh" / "hooks.json", strict=False)
     stops = hooks_data.get("Stop")
     if not (isinstance(stops, list) and _contains_marker(stops)):
@@ -235,12 +244,13 @@ def _ensure_hook_script(
     return (dest, True)
 
 
-def _merge_stop_list(existing: Any, entry: dict[str, Any]) -> tuple[list[Any], bool]:
+def _merge_stop_list(existing: Any, entry: dict[str, Any]) -> tuple[list[Any], bool, int]:
     items = list(existing) if isinstance(existing, list) else []
-    if _contains_marker(items):
-        return (items, False)
+    for idx, item in enumerate(items):
+        if _contains_marker(item):
+            return (items, False, idx)
     items.append(entry)
-    return (items, True)
+    return (items, True, len(items) - 1)
 
 
 def _write_antigravity_config(
@@ -285,13 +295,41 @@ def _write_claude_family_config(
         if hooks is not None and not isinstance(hooks, dict):
             raise HostHookError(f"配置字段 hooks 必须是对象：{path}", code="host_hook_invalid_config")
         hooks_obj = dict(hooks) if isinstance(hooks, dict) else {}
-        merged, updated = _merge_stop_list(hooks_obj.get("Stop"), entry)
+        merged, updated, _ = _merge_stop_list(hooks_obj.get("Stop"), entry)
         if updated:
             hooks_obj["Stop"] = merged
             data["hooks"] = hooks_obj
             atomic_write_json(path, data)
             changed.append(str(path))
     return ([str(p) for p in paths], changed)
+
+
+def _write_codex_config(
+    home: Path, cmd: str, *, is_windows: bool | None = None,
+) -> tuple[list[str], list[str]]:
+    hooks_path = home / ".codex" / "hooks.json"
+    data = _read_json_object(hooks_path, strict=True)
+    hooks = data.get("hooks")
+    if hooks is not None and not isinstance(hooks, dict):
+        raise HostHookError(f"配置字段 hooks 必须是对象：{hooks_path}", code="host_hook_invalid_config")
+    hooks_obj = dict(hooks) if isinstance(hooks, dict) else {}
+    entry = {
+        "matcher": "",
+        "hooks": [{"type": "command", "command": cmd, "timeout": HOOK_TIMEOUT_SECONDS}],
+    }
+    merged, hooks_updated, group_idx = _merge_stop_list(hooks_obj.get("Stop"), entry)
+    changed: list[str] = []
+    if hooks_updated:
+        hooks_obj["Stop"] = merged
+        data["hooks"] = hooks_obj
+        atomic_write_json(hooks_path, data)
+        changed.append(str(hooks_path))
+    toml_path, trust_updated = sync_codex_hook_trust(
+        home, hooks_path, "stop", group_idx, 0, cmd, timeout=HOOK_TIMEOUT_SECONDS, is_windows=is_windows,
+    )
+    if trust_updated:
+        changed.append(toml_path)
+    return ([str(hooks_path), toml_path], changed)
 
 
 def _write_zcode_config(home: Path, script_path: Path) -> tuple[list[str], list[str]]:
@@ -301,7 +339,7 @@ def _write_zcode_config(home: Path, script_path: Path) -> tuple[list[str], list[
     entry = {"hooks": [{"type": "command", "command": exe, "args": args}]}
     hooks = dict(data["hooks"]) if isinstance(data.get("hooks"), dict) else {}
     events = dict(hooks["events"]) if isinstance(hooks.get("events"), dict) else {}
-    merged, updated = _merge_stop_list(events.get("Stop"), entry)
+    merged, updated, _ = _merge_stop_list(events.get("Stop"), entry)
     need_enable = hooks.get("enabled") is not True
     if not updated and not need_enable:
         return ([str(path)], [])
@@ -313,41 +351,19 @@ def _write_zcode_config(home: Path, script_path: Path) -> tuple[list[str], list[
     return ([str(path)], [str(path)])
 
 
-def _write_dsh_config(home: Path, cmd: str) -> tuple[list[str], list[str]]:
-    hooks_path = home / ".dsh" / "hooks.json"
+def _write_dsh_config(source_root: Path, home: Path, hook_script: Path) -> tuple[list[str], list[str]]:
+    try:
+        plugin_path, plugin_changed = ensure_dsh_plugin_script(source_root, home)
+    except FileNotFoundError as exc:
+        raise HostHookError(str(exc), code="host_hook_source_missing") from exc
     patch_path = home / ".dsh" / "cordis.patch.yml"
+    patch_changed = patch_dsh_cordis_file(patch_path, hook_script)
     changed: list[str] = []
-
-    hooks_data = _read_json_object(hooks_path, strict=True)
-    entry = {
-        "matcher": "",
-        "hooks": [{"type": "command", "command": cmd, "timeout": HOOK_TIMEOUT_SECONDS}],
-    }
-    merged, hooks_updated = _merge_stop_list(hooks_data.get("Stop"), entry)
-    if hooks_updated:
-        hooks_data["Stop"] = merged
-        atomic_write_json(hooks_path, hooks_data)
-        changed.append(str(hooks_path))
-
-    existing_yaml = patch_path.read_text(encoding="utf-8") if patch_path.is_file() else ""
-    if "dsh-hooks-claude-code" not in existing_yaml:
-        hooks_posix = hooks_path.as_posix()
-        block = (
-            "- id: hooks-claude-code\n"
-            "  name: '@deepseek-ai/dsh-hooks-claude-code'\n"
-            "  config:\n"
-            f"    configPath: '{hooks_posix}'\n"
-        )
-        stripped = re.sub(r"(?m)^\s*#.*$", "", existing_yaml).strip()
-        if not stripped or stripped == "[]":
-            header = "# 用户层 loader patch 覆盖（顶层必须是 YAML 数组）\n"
-            updated_yaml = header + block
-        else:
-            sep = "" if existing_yaml.endswith("\n") else "\n"
-            updated_yaml = existing_yaml + sep + block
-        atomic_write_text(patch_path, updated_yaml)
+    if plugin_changed:
+        changed.append(str(plugin_path))
+    if patch_changed:
         changed.append(str(patch_path))
-    return ([str(hooks_path), str(patch_path)], changed)
+    return ([str(plugin_path), str(patch_path)], changed)
 
 
 def _host_notes(host: str, home: Path) -> list[str]:
@@ -358,11 +374,11 @@ def _host_notes(host: str, home: Path) -> list[str]:
             raw = toml_path.read_text(encoding="utf-8", errors="replace")
             if re.search(r"(?m)^\s*hooks\s*=\s*false\b", raw):
                 notes.append(f"检测到 {toml_path} 中 hooks = false，请改为 hooks = true 后生效。")
-        notes.append("首次加载本地 hooks.json 时，Codex 可能提示通过 /hooks 信任该钩子。")
+        notes.append("已写入 Codex Stop 钩子及对应信任哈希，新开 Codex 会话后自动生效。")
     elif host == "deepseek-harness":
         notes.append(
-            "DeepSeek Harness 通过 @deepseek-ai/dsh-hooks-claude-code 加载 ~/.dsh/hooks.json，"
-            "请确认所用 profile 已安装该桥接插件并重启会话生效。"
+            "已通过原生 Cordis 插件注册到 ~/.dsh/cordis.patch.yml（零外部依赖、直接读取当前轮会话状态），"
+            "重启 dsh 或新开会话后生效。"
         )
     elif host == "antigravity":
         notes.append(
@@ -399,13 +415,13 @@ def install_host_hook(
     elif host == "claude-code":
         cfg_paths, cfg_changed = _write_claude_family_config(_host_config_paths(host, home), cmd, include_matcher=False)
     elif host == "codex":
-        cfg_paths, cfg_changed = _write_claude_family_config(_host_config_paths(host, home), cmd, include_matcher=True)
+        cfg_paths, cfg_changed = _write_codex_config(home, cmd, is_windows=is_windows)
     elif host == "qoder":
         cfg_paths, cfg_changed = _write_claude_family_config(_host_config_paths(host, home), cmd, include_matcher=False)
     elif host == "zcode":
         cfg_paths, cfg_changed = _write_zcode_config(home, script_path)
     else:
-        cfg_paths, cfg_changed = _write_dsh_config(home, cmd)
+        cfg_paths, cfg_changed = _write_dsh_config(source_root, home, script_path)
 
     rule_paths, rules_changed = install_host_rules(host, home, is_windows=is_windows)
     plugin_res = ensure_host_plugins(host, home, environ=environ, runner=plugin_runner, which=plugin_which)
@@ -536,6 +552,9 @@ def _refresh_configured_hosts(
             plugin_results["agy_fast"] = res
             plugins_updated.extend(res.get("changed", []))
             plugin_notes.extend(res.get("notes", []))
+        elif configured_host == "deepseek-harness" and is_dsh_native_configured(home):
+            _, dsh_changed = ensure_dsh_plugin_script(source_root, home)
+            script_updated = script_updated or dsh_changed
     return (script_updated, rules_updated, plugins_updated, plugin_results, plugin_notes)
 
 

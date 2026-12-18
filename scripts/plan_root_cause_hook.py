@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 import tempfile
@@ -51,19 +52,27 @@ READ_OR_SEARCH_TOOLS = frozenset({
     "mcp_agy-fast_fast_batch_search", "mcp_agy-fast_fast_quick_outline",
     "mcp_agy-fast_fast_read_slices", "batch_search", "quick_outline", "read_slices",
     "Read", "Grep", "Glob", "LS", "View", "Bash", "shell", "shell_command", "exec_command",
+    "read", "glob", "grep", "ls", "bash", "pwsh", "pwsh_persistent",
 })
 
 EDIT_TOOLS = frozenset({
     "edit_file", "write_file", "mcp_agy-fast_fast_apply_edits", "apply_edits",
     "Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch",
+    "write", "edit", "str_replace_editor",
 })
 
 CMD_TOOLS = frozenset({
     "run_command", "mcp_agy-fast_fast_run_checks", "run_checks",
     "Bash", "shell", "shell_command", "exec_command",
+    "bash", "pwsh", "pwsh_persistent",
 })
 
-QUESTION_TOOLS = frozenset({"ask_question", "AskUserQuestion"})
+QUESTION_TOOLS = frozenset({"ask_question", "AskUserQuestion", "ask_user_question", "user_questions"})
+CODEX_SYSTEM_PROMPT_PREFIXES = ("# AGENTS.md instructions", "<environment_context>", "<INSTRUCTIONS>")
+CODEX_EXEC_EDIT_RE = re.compile(r"(?:^|[^a-zA-Z0-9]|__)(apply_patch|apply_edits|write_file|edit_file)(?:$|[^a-zA-Z0-9])")
+CODEX_EXEC_READ_RE = re.compile(
+    r"(?:^|[^a-zA-Z0-9]|__)(batch_search|quick_outline|read_slices|read_file|view_file|exec_command|shell_command|run_checks|grep|glob)(?:$|[^a-zA-Z0-9])"
+)
 
 OPT_OUT_RE = re.compile(
     r"(不用反证|跳过反证|别反证|直接给结论|skip\s+challenge)",
@@ -88,6 +97,18 @@ PROPOSAL_REPLY_RE = re.compile(
 PROPOSAL_ACTION_RE = re.compile(
     r"(建议.{0,8}(补|改|加|删|拆|迁|写|落|更|调)|写进|落位|补进|重构|"
     r"新增.{0,8}(规则|字段|接口|模块|开关))",
+    re.IGNORECASE,
+)
+NEGATED_PROPOSAL_ACTION_RE = re.compile(
+    r"(?:不|不做|不进行|不涉及|无需|不用|不必|无|未|没有|禁止|避免).{0,6}(?:改动|修改|重构)",
+    re.IGNORECASE,
+)
+ORCA_BOT_DIR_RE = re.compile(
+    r"(^|[\\/])\.orca[\\/]bots([\\/]|$)",
+    re.IGNORECASE,
+)
+ORCA_HOST_PATH_RE = re.compile(
+    r"(^|[\\/])orca[\\/](agy-sessions|claude-agent-view|chat-scratch)([\\/]|$)",
     re.IGNORECASE,
 )
 DECISION_SIGNAL_RE = re.compile(
@@ -217,8 +238,8 @@ def _iter_numbered_choice_windows(reply: str) -> list[str]:
 
 
 def _has_proposal_content(reply: str) -> bool:
-    """判断回复正文（排除元语言引用后）是否实际提出了修改/修复方案。"""
-    cleaned = _strip_quoted_mentions(reply)
+    """判断回复正文（排除元语言引用与否定动作词后）是否实际提出了修改/修复方案。"""
+    cleaned = NEGATED_PROPOSAL_ACTION_RE.sub("", _strip_quoted_mentions(reply))
     return bool(PROPOSAL_REPLY_RE.search(cleaned) or PROPOSAL_ACTION_RE.search(cleaned))
 
 
@@ -230,6 +251,33 @@ def _is_decision_proposal_reply(reply: str) -> bool:
         DECISION_SIGNAL_RE.search(_strip_quoted_mentions(window))
         for window in _iter_numbered_choice_windows(reply)
     )
+
+
+def _collect_session_paths(payload: dict[str, Any], fallback_cwd: str = "") -> list[str]:
+    candidates: list[str] = []
+    for key in ("cwd", "workspacePath", "workspace_path", "projectDir", "project_dir"):
+        val = payload.get(key)
+        if isinstance(val, str) and val.strip():
+            candidates.append(val.strip())
+    for key in ("workspacePaths", "workspace_paths"):
+        vals = payload.get(key)
+        if isinstance(vals, list):
+            for item in vals:
+                if isinstance(item, str) and item.strip():
+                    candidates.append(item.strip())
+    if not candidates and fallback_cwd:
+        candidates.append(fallback_cwd)
+    return candidates
+
+
+def _is_orca_bot_session(payload: dict[str, Any], fallback_cwd: str = "") -> bool:
+    return any(ORCA_BOT_DIR_RE.search(p) for p in _collect_session_paths(payload, fallback_cwd))
+
+
+def _is_orca_host(payload: dict[str, Any], transcript_path: str, fallback_cwd: str = "") -> bool:
+    if transcript_path and ORCA_HOST_PATH_RE.search(transcript_path):
+        return True
+    return any(ORCA_HOST_PATH_RE.search(p) for p in _collect_session_paths(payload, fallback_cwd))
 
 
 def _is_non_plan_feedback_artifact(path_str: str, meta: dict[str, Any]) -> bool:
@@ -325,6 +373,21 @@ def _record_tool_call(name: str, args: dict[str, Any], state: dict[str, Any]) ->
     if name in QUESTION_TOOLS:
         state["asked_user"] = True
         return
+    if name == "harness_plan_create":
+        state["created_plan"] = True
+        return
+    if name == "str_replace_editor" and str(args.get("command", "")).strip() == "view":
+        state["inspected_code"] = True
+        return
+    if name == "exec":
+        raw = str(args.get("input", "") or args.get("code", "") or "")
+        if CODEX_EXEC_EDIT_RE.search(raw):
+            state["edited_code"] = True
+        elif CODEX_EXEC_READ_RE.search(raw):
+            state["inspected_code"] = True
+        if _is_plan_create_cmd(raw):
+            state["created_plan"] = True
+        return
     if name in EDIT_TOOLS:
         is_plan, is_code = _classify_edit_tool(name, args)
         state["created_plan"] = state["created_plan"] or is_plan
@@ -336,11 +399,34 @@ def _record_tool_call(name: str, args: dict[str, Any], state: dict[str, Any]) ->
         state["created_plan"] = True
 
 
+def _is_codex_system_user_text(text: str) -> bool:
+    stripped = text.lstrip()
+    return any(stripped.startswith(prefix) for prefix in CODEX_SYSTEM_PROMPT_PREFIXES)
+
+
 def _is_human_turn_entry(entry: dict[str, Any]) -> tuple[bool, str]:
-    if entry.get("type") == "USER_INPUT":
+    etype = entry.get("type")
+    if etype == "USER_INPUT":
         return (True, _extract_user_text(str(entry.get("content", ""))))
+    if etype == "response_item":
+        pl = entry.get("payload")
+        if isinstance(pl, dict) and pl.get("type") == "message" and pl.get("role") == "user":
+            text = _extract_user_text(_extract_content_text(pl.get("content")))
+            if not text or _CHALLENGE_CHECKS in text or _is_codex_system_user_text(text):
+                return (False, "")
+            return (True, text)
+        return (False, "")
+    if etype == "user/message":
+        data = entry.get("data") if isinstance(entry.get("data"), dict) else {}
+        src = data.get("source") if isinstance(data.get("source"), dict) else {}
+        if src.get("kind") != "user":
+            return (False, "")
+        text = _extract_user_text(_extract_content_text(data.get("content")))
+        if not text or _CHALLENGE_CHECKS in text:
+            return (False, "")
+        return (True, text)
     msg = entry.get("message") if isinstance(entry.get("message"), dict) else entry
-    role = msg.get("role") or entry.get("type")
+    role = msg.get("role") or etype
     if role != "user":
         return (False, "")
     content = msg.get("content")
@@ -355,13 +441,30 @@ def _is_human_turn_entry(entry: dict[str, Any]) -> tuple[bool, str]:
 
 
 def _entry_contains_challenge(entry: dict[str, Any]) -> bool:
+    data = entry.get("data") if isinstance(entry.get("data"), dict) else None
+    pl = entry.get("payload") if isinstance(entry.get("payload"), dict) else None
     for candidate in (
         entry.get("content"),
         entry["message"].get("content") if isinstance(entry.get("message"), dict) else None,
+        data.get("content") if data else None,
+        pl.get("content") if pl else None,
     ):
         if _CHALLENGE_CHECKS in _extract_content_text(candidate):
             return True
     return False
+
+
+def _parse_args_dict(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        try:
+            loaded = json.loads(raw)
+            if isinstance(loaded, dict):
+                return loaded
+        except json.JSONDecodeError:
+            return {"input": raw}
+    return {}
 
 
 def _extract_turn_summary(entries: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
@@ -385,6 +488,30 @@ def _extract_turn_summary(entries: list[dict[str, Any]]) -> tuple[str, dict[str,
             for call in entry.get("tool_calls") or []:
                 if isinstance(call, dict):
                     _record_tool_call(str(call.get("name", "")), call.get("args") or {}, state)
+            continue
+        if etype == "response_item":
+            pl = entry.get("payload") if isinstance(entry.get("payload"), dict) else {}
+            ptype = pl.get("type")
+            if ptype == "message" and pl.get("role") == "assistant":
+                text = _extract_content_text(pl.get("content"))
+                if text:
+                    state["final_reply"] = text
+            elif ptype in ("function_call", "custom_tool_call"):
+                raw_args = pl.get("arguments") if ptype == "function_call" else pl.get("input")
+                _record_tool_call(str(pl.get("name", "")), _parse_args_dict(raw_args), state)
+            elif _entry_contains_challenge(entry):
+                state["already_challenged"] = True
+            continue
+        if etype == "assistant/message":
+            data = entry.get("data") if isinstance(entry.get("data"), dict) else {}
+            msg_obj = data.get("message") if isinstance(data.get("message"), dict) else data
+            text = _extract_content_text(msg_obj.get("content"))
+            if text:
+                state["final_reply"] = text
+            continue
+        if etype == "tool/call":
+            data = entry.get("data") if isinstance(entry.get("data"), dict) else {}
+            _record_tool_call(str(data.get("name", "")), _parse_args_dict(data.get("arguments")), state)
             continue
         msg = entry.get("message") if isinstance(entry.get("message"), dict) else entry
         if (msg.get("role") or etype) == "assistant":
@@ -442,9 +569,10 @@ def _detect_dialect(payload: dict[str, Any]) -> str:
     return "claude"
 
 
-def _decision_payload(dialect: str) -> dict[str, str]:
+def _decision_payload(dialect: str, *, is_orca: bool = False) -> dict[str, str]:
     if dialect == "antigravity":
-        return {"decision": "continue", "reason": ANTIGRAVITY_CHALLENGE_REASON}
+        reason = CHALLENGE_REASON if is_orca else ANTIGRAVITY_CHALLENGE_REASON
+        return {"decision": "continue", "reason": reason}
     return {"decision": "block", "reason": CHALLENGE_REASON}
 
 
@@ -474,8 +602,11 @@ def evaluate_stop(
     payload: dict[str, Any],
     *,
     guard_cache_path: Path | None = None,
+    fallback_cwd: str = "",
 ) -> dict[str, Any]:
     """根据 Stop 钩子 stdin 载荷决定放行 `{}` 或打回 1 轮反证。"""
+    if _is_orca_bot_session(payload, fallback_cwd):
+        return {}
     dialect = _detect_dialect(payload)
     if dialect == "antigravity":
         if payload.get("terminationReason") != "NO_TOOL_CALL":
@@ -489,6 +620,13 @@ def evaluate_stop(
     transcript_path = str(payload.get("transcriptPath") or payload.get("transcript_path") or "")
     entries = _read_jsonl(transcript_path)
     transcript_user, state = _extract_turn_summary(entries)
+    inline_summary = payload.get("turn_summary")
+    has_structured_turn = bool(entries)
+    if isinstance(inline_summary, dict):
+        has_structured_turn = True
+        for key in ("created_plan", "edited_code", "inspected_code", "asked_user", "already_challenged"):
+            if key in inline_summary:
+                state[key] = bool(state[key] or inline_summary[key])
     raw_user = str(payload.get("lastUserInput") or payload.get("prompt") or "")
     user_text = _extract_user_text(raw_user) or transcript_user
     final_reply = state["final_reply"] or str(payload.get("last_assistant_message") or "").strip()
@@ -506,7 +644,7 @@ def evaluate_stop(
         should_trigger = True
     elif _is_completed_delivery_reply(final_reply):
         should_trigger = False
-    elif entries:
+    elif has_structured_turn:
         if state["inspected_code"] and len(final_reply) >= MIN_CHAT_PLAN_CHARS and user_text:
             cleaned_reply = _strip_quoted_mentions(final_reply)
             should_trigger = bool(
@@ -525,14 +663,14 @@ def evaluate_stop(
     digest = _loop_guard_digest(payload, transcript_path, state["last_user_idx"], user_text, final_reply)
     if _loop_guard_seen(digest, cache_path=guard_cache_path):
         return {}
-    return _decision_payload(dialect)
+    return _decision_payload(dialect, is_orca=_is_orca_host(payload, transcript_path, fallback_cwd))
 
 
 def main() -> int:
     try:
         raw = sys.stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
-        result = evaluate_stop(payload) if isinstance(payload, dict) else {}
+        result = evaluate_stop(payload, fallback_cwd=os.getcwd()) if isinstance(payload, dict) else {}
     except Exception:
         result = {}
     sys.stdout.write(json.dumps(result, ensure_ascii=False))
